@@ -1,5 +1,13 @@
 # Changelog
 
+## VYRON 1.0.2
+
+- Added Inno Setup installer with elevated installation and uninstallation.
+- Fixed the VYRON icon in desktop and Start Menu shortcuts with a valid ICO resource.
+- Added automatic GitHub Release checks and user notification for new versions.
+- Added the external SHA-256-verified updater and reduced self-contained package layout.
+- Added `VYRON.Updater.exe`, offline CPU catalog, logo, icon and sandbox recipes to the end-user package.
+
 ## VYRON 1.0.0
 
 - Reworked the main tab into independent responsive GPU and CPU columns using nested WinForms layout containers.

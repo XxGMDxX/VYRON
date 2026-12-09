@@ -1,4 +1,4 @@
-VYRON 1.0.0 - Public Edition
+VYRON 1.0.2 - Public Edition
 
 For the current build and GitHub publication instructions, see README.md.
 
@@ -450,12 +450,12 @@ Reportes:
   Exportar reporte de motherboard ahora incluye Super I/O/EC y extracto LPC diagnostico.
 
 
-VYRON 1.0.0 PUBLIC GITHUB BUILD
+VYRON 1.0.2 PUBLIC GITHUB BUILD
 ===================
 This public tree excludes LabLink/remote telemetry and does not contain private endpoints, IPs or shared secrets.
 
 
-ZERO SETUP (VYRON 1.0.0)
+ZERO SETUP (VYRON 1.0.2)
 --------------------
 For distribution use PUBLISH_EXE.bat. The result is self-contained and does not require .NET on the end-user PC.
 At startup VYRON silently ensures PawnIO 2.2.0 is installed for motherboard/Super I/O access.

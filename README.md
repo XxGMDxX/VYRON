@@ -52,8 +52,8 @@ The updater checks only the public `XxGMDxX/VYRON` GitHub Releases endpoint. It 
 2. Copy the contents of `GitHub_Public` into the repository root.
 3. Confirm that `.gitignore` excludes `bin/`, `obj/`, local settings, dumps and logs.
 4. Review `SECURITY_AUDIT.md` and search the source for private URLs, IPs, tokens and local paths.
-5. Commit the source, `README.md`, `LICENSE` and version `1.0.0`. This repository uses the MIT license; review third-party dependency notices separately.
-6. Build and test the Release artifact before creating a GitHub release/tag such as `v1.0.0`.
+5. Commit the source, `README.md`, `LICENSE` and the current version (`1.0.2`). This repository uses the MIT license; review third-party dependency notices separately.
+6. Build and test the Release artifact before creating a GitHub release/tag such as `v1.0.2`.
 
 ### Optional GitHub CLI flow
 
@@ -63,11 +63,11 @@ After installing GitHub CLI, authenticate locally with `gh auth login`. Then, fr
 gh auth status
 git init
 git add .
-git commit -m "VYRON 1.0.0"
+git commit -m "VYRON 1.0.2"
 gh repo create VYRON --public --source . --remote origin --push
-git tag v1.0.0
-git push origin v1.0.0
-gh release create v1.0.0 --generate-notes
+git tag v1.0.2
+git push origin v1.0.2
+gh release create v1.0.2 --generate-notes
 ```
 
 Replace `VYRON` and `--public` if you choose another repository name or visibility.

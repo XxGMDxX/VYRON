@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0"
 
 echo ===========================================================
-echo   VYRON 1.0.0 - SELF-CONTAINED PUBLISH
+echo   VYRON 1.0.2 - SELF-CONTAINED PUBLISH
 echo ===========================================================
 echo.
 
@@ -29,8 +29,7 @@ dotnet publish Updater\VYRON.Updater.csproj -c Release -r win-x64 --self-contain
   -p:EnableCompressionInSingleFile=true ^
   -p:PublishTrimmed=false ^
   -p:DebugType=None ^
-  -p:DebugSymbols=false ^
-  -o bin\Release\net10.0-windows\win-x64\publish
+  -p:DebugSymbols=false
 if errorlevel 1 goto :error
 
 if not exist bin\Release\VYRONPackage mkdir bin\Release\VYRONPackage
