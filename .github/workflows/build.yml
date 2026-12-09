@@ -34,7 +34,7 @@ jobs:
           New-Item -ItemType Directory -Force publish/Package, publish/Package/Sandbox/Recipes | Out-Null
           Copy-Item publish/VYRON/VYRON.exe publish/Package/VYRON.exe -Force
           Copy-Item publish/Updater/VYRON.Updater.exe publish/Package/VYRON.Updater.exe -Force
-          Copy-Item CpuSpecsCatalog.json, Vyron_02_Cristal.png publish/Package/ -Force
+          Copy-Item CpuSpecsCatalog.json, Vyron_02_Cristal.png, VYRON.ico publish/Package/ -Force
           Copy-Item Sandbox/Recipes/* publish/Package/Sandbox/Recipes/ -Force
       - name: Install Inno Setup
         shell: pwsh

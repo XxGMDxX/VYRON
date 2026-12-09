@@ -38,6 +38,7 @@ copy /Y bin\Release\VYRONPublish\VYRON.exe bin\Release\VYRONPackage\VYRON.exe >n
 copy /Y bin\Release\UpdaterPublish\VYRON.Updater.exe bin\Release\VYRONPackage\VYRON.Updater.exe >nul
 copy /Y CpuSpecsCatalog.json bin\Release\VYRONPackage\CpuSpecsCatalog.json >nul
 copy /Y Vyron_02_Cristal.png bin\Release\VYRONPackage\Vyron_02_Cristal.png >nul
+copy /Y VYRON.ico bin\Release\VYRONPackage\VYRON.ico >nul
 xcopy /E /I /Y Sandbox\Recipes bin\Release\VYRONPackage\Sandbox\Recipes >nul
 
 echo.

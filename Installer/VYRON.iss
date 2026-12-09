@@ -1,5 +1,5 @@
 #define MyAppName "VYRON"
-#define MyAppVersion "1.0.1"
+#define MyAppVersion "1.0.2"
 #define MyAppPublisher "VYRON contributors"
 #define MyAppExeName "VYRON.exe"
 
@@ -18,13 +18,14 @@ ArchitecturesInstallIn64BitMode=x64
 PrivilegesRequired=admin
 UninstallDisplayIcon={app}\VYRON.exe
 WizardStyle=modern
+SetupIconFile=..\VYRON.ico
 
 [Files]
 Source: "..\publish\Package\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
-Name: "{group}\VYRON"; Filename: "{app}\VYRON.exe"
-Name: "{commondesktop}\VYRON"; Filename: "{app}\VYRON.exe"; Tasks: desktopicon
+Name: "{group}\VYRON"; Filename: "{app}\VYRON.exe"; IconFilename: "{app}\VYRON.ico"
+Name: "{commondesktop}\VYRON"; Filename: "{app}\VYRON.exe"; IconFilename: "{app}\VYRON.ico"; Tasks: desktopicon
 
 [Tasks]
 Name: "desktopicon"; Description: "Crear acceso directo en el escritorio"; GroupDescription: "Accesos directos:"
