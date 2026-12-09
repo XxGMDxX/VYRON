@@ -1,5 +1,5 @@
 #define MyAppName "VYRON"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.0.1"
 #define MyAppPublisher "VYRON contributors"
 #define MyAppExeName "VYRON.exe"
 

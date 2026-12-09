@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>VYRON.Updater</AssemblyName>
     <RootNamespace>VYRON.Updater</RootNamespace>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <SelfContained>true</SelfContained>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <ApplicationManifest>app.manifest</ApplicationManifest>
