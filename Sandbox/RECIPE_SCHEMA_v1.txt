@@ -1,0 +1,108 @@
+GPULAB Hardware Sandbox recipe schema v1
+========================================
+
+File extension: *.gpulab.json
+
+Supported providers in E1
+-------------------------
+fintek-f718xx       Experimental Fintek F718XX register/fan tests.
+asus-aura-smbus     Experimental ASUS Aura / ENE motherboard RGB over AMD PIIX4 SMBus.
+acpi-ec             Experimental generic ACPI Embedded Controller byte-space tests (00-FF).
+
+Top-level fields
+----------------
+schemaVersion           Must be 1.
+name                    Display name.
+description             Optional test notes.
+provider                One of the supported providers above.
+writeEnabled            false = read-only; true = recipe may request allowlisted writes.
+pollMs                  Live refresh interval. 0 = manual refresh only; 250..10000 = timer.
+target                  Hardware guards.
+allowedWriteRegisters   Exact register allowlist.
+allowedWriteRanges      Optional inclusive write ranges.
+channels                Optional Fintek PWM/tach channel definitions.
+rgbControls             Optional Aura RGB control definitions.
+watchRanges             Register ranges shown by RAW HEX / baseline diff.
+
+target - common
+---------------
+boardContains           At least one string must occur in detected board/system identity.
+                        Empty = no board restriction for READ-ONLY recipes.
+                        acpi-ec recipes with writeEnabled=true REQUIRE a non-empty boardContains.
+
+target - Fintek
+---------------
+superIoContains         At least one string must occur in detected Super I/O identity.
+
+target - ASUS Aura SMBus
+------------------------
+auraDeviceContains      Expected ENE device signature, e.g. AUMA0-E6K5-0106.
+smbusPorts              PIIX4 ports to probe. Bundled B450-F recipe uses 1,0,2 and avoids reserved 3/4.
+smbusAddresses          7-bit Aura candidate addresses such as 0x40, 0x4E, 0x4F.
+
+target - ACPI EC
+----------------
+E1 uses the standard byte EC page exposed through command/data ports 0x66/0x62.
+There is no automatic model-specific bank switching on unknown OEM hardware.
+For discovery, use a read-only recipe plus Capturar base / Comparar Diff.
+
+A write-enabled acpi-ec recipe is intentionally strict:
+- target.boardContains is mandatory;
+- every writable byte must appear in allowedWriteRegisters or allowedWriteRanges;
+- register 0xFF is blocked by the backend in E1;
+- the original byte is backed up before the first write;
+- the write is read back;
+- Restaurar sesión writes the saved original values back.
+
+E1 does not define EC fan channel objects yet. After a Dell/HP/Acer model is physically
+characterized, its offsets can be put into a model-specific recipe/provider extension.
+
+Fintek channel
+--------------
+name
+tachHigh
+tachLow
+pwmWrite
+dutyRead
+modeRegister
+modeMask
+manualMode              Already shifted/masked value written through modeMask.
+tachClock                Counter clock used for RPM = tachClock/raw.
+tachStoppedRaw           Raw value at/above which channel is considered stopped/unconnected.
+
+Aura rgbControl
+---------------
+name
+effectRegister           V2 effect color buffer base, e.g. 0x8160.
+modeRegister             e.g. 0x8021.
+speedRegister            e.g. 0x8022.
+directionRegister        e.g. 0x8023.
+applyRegister            e.g. 0x80A0.
+maxLeds                  Safety cap, 1..10. Actual count still comes from ENE config table.
+modes                    Display name + byte value pairs allowed by the recipe.
+
+Ranges
+------
+label
+start
+end                     Inclusive address.
+                        Fintek/acpi-ec: 8-bit 0x00..0xFF.
+                        Aura/ENE: 16-bit address space supported by that provider.
+
+Hex values
+----------
+Use strings such as "0x96", "0xA3", "0x8021", "0x8160".
+
+Safety
+------
+Recipes are data, not executable C# code. They cannot call arbitrary methods.
+Every write is gated by target match + writeEnabled + exact/range allowlist.
+
+Fintek writes use the isolated bridge already validated on the test board.
+Aura writes use PawnIO PIIX4 SMBus, verify the ENE device signature first, hold the global SMBus mutex,
+restore any temporary PIIX4 port selection, and back up persistent ENE bytes on first write.
+Aura Sandbox never sends the ENE flash SAVE value 0xAA; tests are intended to be volatile.
+
+Generic ACPI EC is different: firmware can access the EC concurrently with userspace, so unknown OEM
+EC registers must be treated as model-specific. E1 therefore keeps the OEM/EC Lab itself read-only and
+allows EC writes only from an explicitly board-gated Sandbox recipe with a narrow allowlist.

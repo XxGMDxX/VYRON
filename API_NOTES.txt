@@ -1,0 +1,133 @@
+API research notes - GPUControlLab v3
+====================================
+
+NVIDIA NVML
+-----------
+Usado para:
+- Device enumeration/name
+- Driver version
+- VBIOS version
+- Temperature
+- Clock info
+- Utilization
+- Memory
+- Power
+- Fan count/speed/target/min-max
+- Fan manual/default
+- VF clock offsets
+
+NVML fan path:
+- nvmlDeviceGetNumFans
+- nvmlDeviceGetFanSpeed_v2
+- nvmlDeviceGetTargetFanSpeed
+- nvmlDeviceGetMinMaxFanSpeed
+- nvmlDeviceSetFanSpeed_v2
+- nvmlDeviceSetDefaultFanSpeed_v2
+
+NVML VF offsets:
+- nvmlDeviceGetGpcClkVfOffset
+- nvmlDeviceGetMemClkVfOffset
+- nvmlDeviceGetGpcClkMinMaxVfOffset
+- nvmlDeviceGetMemClkMinMaxVfOffset
+- nvmlDeviceSetGpcClkVfOffset
+- nvmlDeviceSetMemClkVfOffset
+
+NVIDIA notes that newer drivers expose generalized clock offset APIs,
+but the legacy VF-offset entry points are retained here for compatibility
+with the 556.12-era test target.
+
+NVAPI direct
+------------
+No NvAPIWrapper dependency.
+Loads nvapi64.dll -> nvapi_QueryInterface.
+
+Public/legacy tach:
+- NvAPI_GPU_GetTachReading 0x5F608315
+
+Private ClientFanCoolers:
+- GetInfo    0xFB85B01E
+- GetStatus  0x35AED5E8
+- GetControl 0x814B209F
+- SetControl 0xA58971A5
+
+OpenCL
+------
+Direct OpenCL.dll P/Invoke.
+The stress engine uses:
+- clGetPlatformIDs
+- clGetDeviceIDs
+- clGetDeviceInfo
+- clCreateContext
+- clCreateCommandQueue
+- clCreateProgramWithSource
+- clBuildProgram
+- clCreateKernel
+- clCreateBuffer
+- clSetKernelArg
+- clEnqueueNDRangeKernel
+- clFinish
+
+Kernel is intentionally headless: no graphics surface/window.
+It performs data-dependent FMA/native_sin operations and writes results
+back to a global float4 buffer, reducing the chance of dead-code removal.
+
+AMD roadmap / current state
+---------------------------
+Modern Radeon telemetry/capability discovery uses AMD ADLX in v3.7.0,
+with ADL retained for older products and safe legacy fan writes.
+OpenCL remains vendor-neutral for enumeration/stress. ADLX tuning writes
+are not faked: support is discovered read-only until transactional restore exists.
+
+Modular capability layer - v3.5
+-------------------------------
+The UI now consumes a logical HardwareInventory built from independent
+IHardwareCapabilityProvider implementations.
+
+Current providers:
+- LibreHardwareMonitor telemetry
+- NVIDIA NVML
+- NVIDIA NVAPI
+- AMD ADLX
+- AMD ADL
+- OpenCL
+- PawnIO / LibreHardwareMonitor motherboard
+
+Fan endpoint operations are delegated through IFanEndpointDriver implementations.
+Capability detection never performs a test write to fans or clocks.
+
+
+AMD ADL - implemented in v3.6.0
+-------------------------------
+Runtime is loaded dynamically from the AMD display driver (atiadlxx.dll on x64).
+No AMD binaries are bundled with GPUControlLab.
+
+Read-only discovery / telemetry entry points used when exported:
+- ADL2_Main_Control_Create / Destroy
+- ADL2_Adapter_NumberOfAdapters_Get
+- ADL2_Adapter_AdapterInfo_Get
+- ADL2_Overdrive_Caps
+- ADL2_Overdrive5_CurrentActivity_Get
+- ADL2_Overdrive5_Temperature_Get
+- ADL2_Overdrive5_FanSpeedInfo_Get
+- ADL2_Overdrive5_FanSpeed_Get
+
+Fan write entry points used only after capability flags confirm support:
+- ADL2_Overdrive5_FanSpeed_Set
+- ADL2_Overdrive5_FanSpeedToDefault_Set
+
+No test write is used to discover fan support.
+The ADL fan endpoint is not exposed in Fan Center unless both manual percent write and
+return-to-default are available.
+
+AMD ADLX - implemented in v3.7.0
+--------------------------------
+The runtime amdadlx64.dll/amdadlx32.dll is loaded dynamically; no AMD binaries are bundled.
+The focused native C# binding enumerates AMD GPUs, queries identity/VRAM/BIOS metadata,
+discovers supported performance metrics and reads current temperature/hotspot/clocks/load/
+power/fan RPM/VRAM/voltage/intake temperature where the driver reports support.
+
+When the ADL2 fallback context is available, GPUControlLab prefers AMD's public
+ADLXInitializeWithCallerAdl coexistence path. Otherwise it falls back to ADLXInitialize.
+
+Manual GFX/VRAM/Fan/Power tuning support is discovered read-only. ADLX fan writes are not
+exposed in v3.7.0 because safe Auto requires preserving/restoring the original curve state.

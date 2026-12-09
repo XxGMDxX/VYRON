@@ -1,0 +1,35 @@
+GPUControlLab v3.10.1-F1 - Isolated Fintek Probe
+=================================================
+
+BASE
+----
+This test branch is built directly from the user-confirmed working v3.10.1 Zero Setup source.
+
+SAFETY / ISOLATION RULES
+------------------------
+- MotherboardPawnBackend.cs is unchanged.
+- UnifiedFanManager.cs is unchanged.
+- Fan Center control logic is unchanged.
+- No second LibreHardwareMonitor Computer instance is opened.
+- No direct PawnIO calls are made by this module.
+- No ISA/LPC register writes are made.
+- The probe only parses Computer.GetReport() from the already-open stable motherboard backend.
+
+WHAT THE FINTEK PROBE DOES
+--------------------------
+1. Looks for a detected Fintek / F718xx node in the existing hardware tree.
+2. Reads the existing LibreHardwareMonitor diagnostic report.
+3. Locates the "LPC F718XX" section and its 0x00-0xFF Hardware Monitor Register dump.
+4. Decodes tachometer counters at A0/A1, B0/B1 and C0/C1 using the same read formula used by LHM 0.9.6.
+5. Compares decoded RPM against the RPM already reported by LHM.
+6. Records A3/B3/C3 and 2D/2E/2F as diagnostic bytes ONLY so BIOS-before/after reports can be compared.
+
+TEST PLAN FOR MSI H61M-P20 G3 / F71869A-F71811
+------------------------------------------------
+A. Confirm Fan Center behaves exactly as in v3.10.1 before opening Fintek Probe.
+B. Open Motherboard / PCIe > Fintek Probe.
+C. Click "Leer Fintek (RO)".
+D. Export the report.
+E. Optional: change ONE fan setting in BIOS, boot Windows, export a second report, and compare.
+
+No Fintek native writing is enabled in this branch.

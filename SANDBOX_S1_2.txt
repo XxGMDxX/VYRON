@@ -1,0 +1,15 @@
+GPUControlLab v3.10.1-S1.2 Hardware Sandbox
+===========================================
+
+S1.2 adds a second recipe provider: asus-aura-smbus.
+The Sandbox still starts empty. No recipe is auto-loaded.
+
+New bundled recipe:
+  Sandbox\Recipes\asus_aura_b450f_test.gpulab.json
+
+When that recipe is loaded on an ASUS ROG STRIX B450-F GAMING, GPULAB scans the explicitly
+listed AMD PIIX4 SMBus ports/addresses and requires ENE signature AUMA0-E6K5-0106 before
+it enables RGB controls. The recipe exposes color + effect mode in the same dynamic card area
+used by other Sandbox recipes.
+
+Stable fan-control files are intentionally unchanged.

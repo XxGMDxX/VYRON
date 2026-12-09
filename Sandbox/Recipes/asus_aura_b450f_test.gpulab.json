@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "name": "ASUS ROG STRIX B450-F Aura / RGB test",
+  "description": "Experimental ENE Aura SMBus recipe for the original ROG STRIX B450-F GAMING. Detects AUMA0-E6K5-0106 before enabling writes. Writes are volatile only; GPULAB never issues the ENE flash SAVE command.",
+  "provider": "asus-aura-smbus",
+  "writeEnabled": true,
+  "pollMs": 0,
+  "target": {
+    "boardContains": [
+      "ROG STRIX B450-F GAMING"
+    ],
+    "auraDeviceContains": [
+      "AUMA0-E6K5-0106"
+    ],
+    "smbusPorts": [
+      1,
+      0,
+      2
+    ],
+    "smbusAddresses": [
+      "0x40",
+      "0x4E",
+      "0x4F"
+    ]
+  },
+  "allowedWriteRegisters": [
+    "0x8021",
+    "0x8022",
+    "0x8023",
+    "0x80A0"
+  ],
+  "allowedWriteRanges": [
+    {
+      "label": "Aura effect colors v2",
+      "start": "0x8160",
+      "end": "0x817D"
+    }
+  ],
+  "watchRanges": [
+    {
+      "label": "ENE device name",
+      "start": "0x1000",
+      "end": "0x100F"
+    },
+    {
+      "label": "ENE config table",
+      "start": "0x1C00",
+      "end": "0x1C3F"
+    },
+    {
+      "label": "Aura mode / speed / direction",
+      "start": "0x8020",
+      "end": "0x8023"
+    },
+    {
+      "label": "Aura apply",
+      "start": "0x80A0",
+      "end": "0x80A0"
+    },
+    {
+      "label": "Aura effect colors v2",
+      "start": "0x8160",
+      "end": "0x817D"
+    }
+  ],
+  "rgbControls": [
+    {
+      "name": "ASUS Aura / RGB headers",
+      "effectRegister": "0x8160",
+      "modeRegister": "0x8021",
+      "speedRegister": "0x8022",
+      "directionRegister": "0x8023",
+      "applyRegister": "0x80A0",
+      "maxLeds": 10,
+      "modes": [
+        { "name": "Apagado", "value": 0 },
+        { "name": "Estático", "value": 1 },
+        { "name": "Respiración", "value": 2 },
+        { "name": "Parpadeo", "value": 3 },
+        { "name": "Spectrum", "value": 4 },
+        { "name": "Rainbow", "value": 5 }
+      ]
+    }
+  ]
+}

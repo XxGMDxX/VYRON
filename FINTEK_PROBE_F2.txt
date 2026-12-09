@@ -1,0 +1,24 @@
+GPUControlLab v3.10.1-F2 - Fintek Probe + Experimental Control
+
+Base: user-validated v3.10.1 Zero Setup / F1 isolated probe.
+
+Scope
+- Fintek F71869A/F71811 only.
+- Reuses the SAME LibreHardwareMonitor/PawnIO instance already opened by the stable motherboard backend.
+- Does not open a second Computer or PawnIO connection.
+- Does not modify Fan Center, UnifiedFanManager or MotherboardPawnBackend.
+
+Control path
+- FAN1 duty: A3h, tach A0/A1, current duty 2Dh, CR96 bits 1:0.
+- FAN2 duty: B3h, tach B0/B1, current duty 2Eh, CR96 bits 3:2.
+- FAN3 duty: C3h, tach C0/C1, current duty 2Fh, CR96 bits 5:4.
+- Setting a channel switches ONLY that channel CR96 pair to 11b (manual duty).
+- On first write, GPULAB backs up the original duty byte and original CR96 mode bits.
+- Restore returns the backed-up duty and that channel's original mode bits.
+- Best-effort RestoreAll runs when GPULAB closes.
+
+Board note - MSI H61M-P20 (G3) / MS-7788
+The board physically exposes CPUFAN1, SYSFAN1 and SYSFAN2. Raw F71869A FAN1/FAN2/FAN3 to connector mapping is intentionally considered provisional until all three are physically identified. MSI documentation indicates CPUFAN1/SYSFAN2 expose Sensor+Control while SYSFAN1 is a simpler header, which can explain a raw channel with 0 RPM/no effective control.
+
+Safety
+This is an experimental lab feature. Fan Center remains the known-good v3.10.1 implementation.

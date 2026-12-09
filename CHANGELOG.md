@@ -1,0 +1,23 @@
+# Changelog
+
+## VYRON 1.0.0
+
+- Reworked the main tab into independent responsive GPU and CPU columns using nested WinForms layout containers.
+- CPU primary identification now uses the same label/value hierarchy as GPU identification; advanced fields remain in CPU details.
+- CPU WMI reads now have local registry/environment fallbacks and are loaded once asynchronously into a cache.
+- CPU sensor rows update values in place and preserve table structure while LibreHardwareMonitor refreshes.
+- Renamed the main `Graphics Card` tab to `GPU / CPU`.
+- Added CPU identification, CPU Sensors and CPU details/telemetry views.
+- Added static CPU fields from `Win32_Processor` and dynamic CPU values from the existing LibreHardwareMonitor session.
+- Added guarded CPUID leaf parsing, Windows CPU-set hybrid-core probing and an exact-match offline CPU specification catalog.
+- Added source/error provenance to CPU diagnostics and hardware JSON export.
+- Improved legacy NVIDIA fan fallback so valid LibreHardwareMonitor RPM readings are used when NVAPI reports zero/unavailable tachometer data.
+- Unsupported CPU fields remain `N/A`; no base frequency, turbo, TDP or hybrid-core values are fabricated.
+- Public product identity changed to VYRON.
+- Removed LabLink and private remote telemetry from the public edition.
+- Removed OpenCL stress files from the public source/build.
+- Added Intel GPU telemetry capability discovery through LibreHardwareMonitor.
+- Added GPU-Z-style stable GPU details view without periodic layout resets.
+- Added NVIDIA, AMD and Intel GPU details where the installed driver exposes them.
+- Public edition no longer downloads or installs PawnIO automatically.
+- Added GitHub Actions build workflow and self-contained Windows publishing scripts.

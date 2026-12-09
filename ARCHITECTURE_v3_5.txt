@@ -1,0 +1,114 @@
+GPUControlLab v3.5 Beta - Modular Core / Capability Detection
+==============================================================
+
+OBJETIVO
+--------
+Separar la interfaz de usuario de la forma concreta en la que cada API
+lee o controla el hardware. Esta version es el primer paso estructural
+para poder agregar NVIDIA, AMD, Intel y motherboards sin llenar MainForm
+de casos especiales.
+
+CAPA CORE
+---------
+Core/HardwareCapability.cs
+- tipos de dispositivo
+- vendor
+- flags de capacidades
+
+Core/HardwareDeviceInfo.cs
+- dispositivo logico
+- backends que aportan datos
+- capacidades acumuladas
+- notas de deteccion
+
+Core/IHardwareCapabilityProvider.cs
+- contrato comun para proveedores de capacidades
+
+Core/HardwareInventory.cs
+- combina resultados de multiples proveedores
+- unifica capacidades por logical key
+
+Core/HardwareIdentity.cs
+- normaliza nombres
+- vendor detection
+- crea logical keys
+
+PROVEEDORES ACTUALES
+--------------------
+Backends/SystemTelemetryCapabilityProvider.cs
+- LibreHardwareMonitor
+- CPU/GPU temperature y core clock
+
+Backends/NvidiaNvmlCapabilityProvider.cs
+- NVML
+- temp, clocks, utilization, VRAM, power, power limit, VBIOS
+- fan PWM read/write/default segun exports disponibles
+- clock offset capabilities
+
+Backends/NvidiaNvapiCapabilityProvider.cs
+- NVAPI
+- tach/RPM
+- ClientFanCoolers PWM read/write/default
+
+Backends/OpenClCapabilityProvider.cs
+- OpenCL compute
+- VRAM global reportada por OpenCL
+
+Backends/MotherboardCapabilityProvider.cs
+- PawnIO/LibreHardwareMonitor
+- temperaturas
+- fan RPM
+- PWM read/write/default
+
+FAN ENDPOINT DRIVERS
+--------------------
+Backends/FanEndpointDrivers.cs introduce estrategia por endpoint:
+- NvmlFanEndpointDriver
+- NvapiFanEndpointDriver
+- MotherboardFanEndpointDriver
+
+MainForm ya no ejecuta switches de control para cada backend al refrescar,
+aplicar PWM o volver a AUTO. Cada FanEndpoint delega esas operaciones a
+su Driver. Esto deja preparado el camino para:
+- AmdAdlxFanEndpointDriver
+- AmdAdlFanEndpointDriver
+- IntelFanEndpointDriver
+- SuperIoFanEndpointDriver
+- EcFanEndpointDriver
+
+PESTANA HARDWARE / CAPABILITIES
+-------------------------------
+Nueva vista de inventario con:
+- Type
+- Vendor
+- Device
+- Backends
+- numero de capacidades
+
+Al seleccionar un dispositivo muestra todas las capacidades como [x]/[ ].
+La deteccion de capacidad de escritura NO hace una escritura de prueba.
+Solo marca write=true cuando el backend expone la operacion correspondiente.
+
+CONSOLA
+-------
+  caps list
+  caps refresh
+
+SIGUIENTE FASE DESPUES DE v3.7
+------------------------------
+1. Mantener este Core estable.
+2. Completar ADLX Manual Fan Tuning con captura/restauracion transaccional.
+3. Intel IGCL directo.
+4. Ampliar PawnIO/Super I/O por familias Nuvoton/ITE/Fintek.
+5. EC / SMBus / I2C como capas posteriores.
+
+
+v3.6.0 AMD EXTENSION
+--------------------
+The modular layer now includes:
+- AmdAdlCapabilityProvider -> AMD ADL read/capability discovery
+- AmdAdlFanEndpointDriver -> guarded AMD OD5 fan control
+- AmdAdlxNative -> modern Radeon identity/performance monitoring/tuning-support discovery (v3.7)
+
+MainForm consumes AMD through the existing HardwareInventory and IFanEndpointDriver contracts.
+No AMD-specific PWM write switch was added to the Fan Center UI.

@@ -1,0 +1,74 @@
+# VYRON
+
+VYRON 1.0.0 is a Windows hardware telemetry and control utility for GPU, CPU, fans, PCIe and Super I/O diagnostics.
+
+## Public build
+
+This repository is the public edition. It does not include LabLink, remote telemetry, private endpoints, IP addresses or shared secrets. The public UI focuses on:
+
+- hardware summary and live sensors;
+- combined `GPU / CPU` identification and live monitoring on the main tab;
+- GPU details for NVIDIA, AMD and Intel when the installed driver exposes them;
+- CPU identification from `Win32_Processor` and CPU telemetry from LibreHardwareMonitor;
+- fan controls and fan-curve sensor selection;
+- PCIe information;
+- Super I/O read-only diagnostics.
+
+Some readings are driver- or hardware-dependent. Run VYRON as administrator when Windows or the selected backend requires it.
+
+CPU identification is read once asynchronously from Windows `Win32_Processor`, with local registry/environment fallbacks for basic identity. Live CPU values are read from the existing LibreHardwareMonitor session; unsupported values are shown as `N/A`. Base frequency, turbo frequency, TDP and hybrid P/E-core classification are not inferred when the installed firmware or backend does not expose a reliable value.
+
+The CPU identity pipeline also checks guarded CPUID leaves for family/model/stepping, brand, cache topology, nominal frequency, virtualization and hybrid CPU-set information. `CpuSpecsCatalog.json` is an offline exact-name catalog for manufacturer specifications; catalog values are labelled as specifications and never replace detected core/thread counts.
+
+Diagnostics provides NVAPI/NVML/AMD backend status and `HW JSON` export. The export includes CPU identity provenance, WMI/CPUID errors, sensor names/identifiers and the values used by the GPU/CPU views.
+
+## Requirements
+
+- Windows x64
+- .NET SDK 10 for development, or the self-contained publish for end users
+- A compatible GPU/driver and, for some motherboard controls, PawnIO
+
+## Build
+
+```powershell
+dotnet restore GPUControlLab.csproj
+dotnet build GPUControlLab.csproj -c Release
+```
+
+The executable is `bin/Release/net10.0-windows/VYRON.exe`. `BUILD.bat` performs the same clean Release build.
+
+## Publish
+
+Run `PUBLISH_EXE.bat` to create a self-contained `win-x64` package. Review the resulting folder before distributing it.
+
+## GitHub checklist
+
+1. Create a GitHub repository and choose its visibility.
+2. Copy the contents of `GitHub_Public` into the repository root.
+3. Confirm that `.gitignore` excludes `bin/`, `obj/`, local settings, dumps and logs.
+4. Review `SECURITY_AUDIT.md` and search the source for private URLs, IPs, tokens and local paths.
+5. Commit the source, `README.md`, `LICENSE` and version `1.0.0`. This repository uses the MIT license; review third-party dependency notices separately.
+6. Build and test the Release artifact before creating a GitHub release/tag such as `v1.0.0`.
+
+### Optional GitHub CLI flow
+
+After installing GitHub CLI, authenticate locally with `gh auth login`. Then, from the repository root:
+
+```powershell
+gh auth status
+git init
+git add .
+git commit -m "VYRON 1.0.0"
+gh repo create VYRON --public --source . --remote origin --push
+git tag v1.0.0
+git push origin v1.0.0
+gh release create v1.0.0 --generate-notes
+```
+
+Replace `VYRON` and `--public` if you choose another repository name or visibility.
+
+No GitHub account, repository URL or release is created by the local build scripts; those require the maintainer's explicit repository choice and credentials.
+
+## License and safety
+
+VYRON is distributed under the MIT license. Hardware writes can be vendor- and board-specific. Keep the application in read-only/automatic mode until the reported backend and target are verified. NVIDIA, AMD and LibreHardwareMonitor components retain their respective third-party licenses.

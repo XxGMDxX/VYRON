@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "name": "Generic OEM · ACPI EC 00-FF · READ ONLY",
+  "description": "Discovery recipe for an unknown OEM Embedded Controller. Captures the exposed 00-FF EC page and supports baseline/diff. No writes are enabled.",
+  "provider": "acpi-ec",
+  "writeEnabled": false,
+  "pollMs": 0,
+  "target": {
+    "boardContains": []
+  },
+  "allowedWriteRegisters": [],
+  "allowedWriteRanges": [],
+  "watchRanges": [
+    { "label": "EC page", "start": "0x00", "end": "0xFF" }
+  ]
+}

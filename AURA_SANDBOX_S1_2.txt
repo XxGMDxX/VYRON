@@ -1,0 +1,66 @@
+GPULAB v3.10.1-S1.2 - ASUS Aura / ENE SMBus Sandbox
+=====================================================
+
+Purpose
+-------
+Add ASUS Aura experimentation to the recipe-driven Hardware Sandbox without
+modifying Fan Center, MotherboardPawnBackend, UnifiedFanManager or FanCurveEditor.
+
+Bundled first target
+--------------------
+ASUS ROG STRIX B450-F GAMING (original board)
+ENE/Aura signature: AUMA0-E6K5-0106
+Known Aura SMBus candidate addresses: 0x40, 0x4E, 0x4F
+PIIX4 port scan in bundled recipe: 1, 0, 2
+
+Why port 1 first?
+-----------------
+On AMD PIIX4/SB800 style controllers, PawnIO's PIIX4 module exposes an auxiliary
+SMBus at 0x0B20 as port 1. ASUS motherboard lighting is commonly attached to the
+secondary SMBus. GPULAB still verifies the exact Aura device signature before it
+allows any write.
+
+Protocol implemented
+--------------------
+ENE register pointer:
+  SMBus WORD_DATA write, command 0x00, byte-swapped 16-bit ENE register.
+Read ENE byte:
+  SMBus BYTE_DATA read, command 0x81.
+Write ENE byte:
+  SMBus BYTE_DATA write, command 0x01.
+
+AUMA0-E6K5-0106 uses the v2 effect/color buffer.
+The bundled recipe uses:
+  Device name   0x1000
+  Config table  0x1C00
+  Mode          0x8021
+  Speed         0x8022
+  Direction     0x8023
+  Apply         0x80A0
+  Effect colors 0x8160...
+
+Safety
+------
+- Exact board + exact ENE signature required before write.
+- Before the ENE indirect protocol, detection verifies the read-only 0xA0..0xAF ENE fingerprint.
+- Global SMBus mutex is held during each grouped transaction.
+- Any temporary PIIX4 port selection is restored before releasing the mutex.
+- First write to persistent ENE registers is backed up in memory.
+- "Restaurar sesion" restores backed-up bytes and applies them.
+- Form close performs best-effort Sandbox restore.
+- The ENE SAVE/flash value 0xAA is NEVER sent by this backend; RAW write of 0xAA to 0x80A0 is explicitly blocked.
+- The bundled recipe does not scan PIIX4 reserved ports 3/4.
+
+First test
+----------
+1. Open Sandbox (it starts empty).
+2. Load Sandbox\Recipes\asus_aura_b450f_test.gpulab.json.
+3. Confirm target says AUMA0-E6K5-0106 and WRITE READY.
+4. Choose "Estatico" and a simple color such as red.
+5. Click "Aplicar Aura".
+6. Use "Restaurar sesion" to return to the state seen before the first write.
+
+IMPORTANT PHYSICAL NOTE
+-----------------------
+The original ROG STRIX B450-F GAMING provides 12 V 4-pin analog RGB headers.
+Do not connect a 5 V 3-pin addressable RGB/ARGB device to a 12 V RGB header.

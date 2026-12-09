@@ -1,0 +1,14 @@
+GPUControlLab v3.8.1 Beta
+
+PCIe LIVE / compact view
+- Current PCIe link is polled every 1 second.
+- Existing ListView rows are updated in place; the table is not rebuilt every tick.
+- Graphics Card current/max PCIe labels are refreshed from the same live cache.
+- NVIDIA GPUs use live NVML PCIe generation/width as a higher-precision override when available.
+- Default PCIe view hides bridges, root ports, CPU host bridges and generic internal/system entries.
+- "Mostrar internos" reveals the complete raw PCI inventory on demand.
+- Summary reports total devices, link-capable devices, visible rows and LIVE 1 s state.
+- Manual Refresh remains available.
+
+Safety
+- PCI/PCIe remains read-only. No ASPM, link speed, lane width or PCI config writes are performed.

@@ -1,0 +1,113 @@
+GPUControlLab v3.10.1-E1 Beta - OEM / EC Lab
+=============================================
+
+OBJETIVO
+--------
+Extender GPULAB hacia equipos OEM sin volver a meter escrituras experimentales dentro de Fan Center.
+E1 consolida la ruta Fintek F3 + Hardware Sandbox/Aura y agrega un laboratorio específico para
+HP, Dell, Acer y EC genérico.
+
+QUÉ SE MANTIENE
+---------------
+- Fan Center estable sobre la base v3.10.1.
+- Fintek F71869A/F71811 F3: CPUFAN1 + SYSFAN2 en Fan Center para MSI H61M-P20 (G3)/MS-7788.
+- Hardware Sandbox dinámico.
+- ASUS Aura SMBus del Sandbox.
+- MotherboardPawnBackend y FanCurveEditor no se modifican en E1.
+
+NUEVO: OEM / EC LAB
+-------------------
+Abrir:
+  Motherboard -> Super I/O / EC -> OEM / EC Lab
+
+Botones:
+- Sondear OEM / WMI
+- Leer EC 00-FF
+- Capturar base EC
+- Comparar / Diff
+- Exportar reporte JSON
+
+La interfaz ejecuta las operaciones WMI/EC fuera del hilo de WinForms para evitar congelar la UI.
+
+HP
+--
+E1 busca de forma read-only HPBIOS_BIOSNumericSensor en:
+  root\HP\InstrumentedBIOS
+con fallback read-only en root\WMI.
+Puede encontrar sensores de temperatura, voltaje, tacómetro, etc. cuando el firmware los publica.
+
+DELL
+----
+E1 busca de forma read-only las interfaces actuales de Dell Command | Monitor:
+  root\dcim\sysman\DCIM_FAN
+  root\dcim\sysman\DCIM_NumericSensor
+  root\dcim\sysman\DCIM_ThermalInformation
+
+Si no aparecen, intenta detectar el namespace legado:
+  root\dellomci
+para equipos Dell antiguos, inventariando clases relacionadas con fan/temp/thermal/sensor/cooling.
+No invoca métodos Set/Change.
+
+ACER
+----
+E1 detecta de forma read-only:
+  root\WMI\AcerGamingFunction
+
+y enumera los métodos que publica el firmware. No invoca métodos Set en esta versión.
+Esto permite saber qué modelos Nitro/Predator/Acer exponen fan/thermal por WMI antes de escribir soporte.
+
+ACPI TÉRMICO GENÉRICO
+---------------------
+E1 también intenta leer:
+  root\WMI\MSAcpi_ThermalZoneTemperature
+cuando Windows/firmware lo publica.
+
+EC RAW GENÉRICO
+---------------
+AcpiEcBackend usa PawnIO/LpcIO y el protocolo ACPI EC estándar:
+  Command port 0x66
+  Data port    0x62
+  READ         0x80
+  WRITE        0x81
+
+OEM / EC Lab solamente LEE 00-FF.
+No fuerza bank switching 0xFF sobre hardware desconocido.
+La lectura completa solo ocurre al pulsar el botón o al cargar explícitamente una receta acpi-ec.
+
+SANDBOX PROVIDER: acpi-ec
+-------------------------
+El Sandbox ahora acepta:
+  "provider": "acpi-ec"
+
+Las recetas read-only pueden usarse en cualquier board.
+Las recetas con writeEnabled=true tienen requisitos extra:
+- target.boardContains obligatorio
+- allowlist exacta/rango obligatorio
+- registro 0xFF bloqueado por política
+- backup del valor original antes del primer write
+- readback
+- Restaurar sesión
+
+E1 NO incluye perfiles de escritura de ventiladores OEM todavía.
+Primero se deben correlacionar offsets mediante base/diff y validar físicamente cada familia/modelo.
+
+RECETAS INCLUIDAS
+-----------------
+Sandbox\Recipes\oem_ec_generic_readonly.gpulab.json
+Sandbox\Recipes\hp_ec_readonly.gpulab.json
+Sandbox\Recipes\dell_ec_readonly.gpulab.json
+Sandbox\Recipes\acer_ec_readonly.gpulab.json
+
+Además se conservan las recetas Fintek y ASUS Aura existentes.
+
+FLUJO DE PRUEBA RECOMENDADO EN DELL / HP / ACER
+-----------------------------------------------
+1. Abrir OEM / EC Lab.
+2. Sondear OEM / WMI.
+3. Exportar reporte si aparecen interfaces/sensores OEM.
+4. Si fans no aparecen, Leer EC 00-FF.
+5. Capturar base.
+6. Cambiar UNA sola condición desde BIOS/software OEM (fan mode/speed/carga).
+7. Comparar / Diff.
+8. Exportar reporte.
+9. Repetir con 2-3 estados para confirmar offsets antes de crear una receta de escritura.

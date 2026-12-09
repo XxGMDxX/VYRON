@@ -1,0 +1,70 @@
+VYRON 1.0.0 - Dependency model
+==========================================
+
+DEVELOPMENT MACHINE
+-------------------
+Required to compile:
+- .NET SDK 10.x (current project target: net10.0-windows, x64)
+- Internet access during dotnet restore for NuGet packages unless already cached.
+
+END USER / DISTRIBUTION
+-----------------------
+Recommended distribution command: PUBLISH_EXE.bat
+This creates a win-x64 SELF-CONTAINED single-file publish.
+The end user does NOT need to install .NET Desktop Runtime separately.
+
+AUTOMATIC SYSTEM DEPENDENCY
+---------------------------
+PawnIO 2.2.0
+- Needed for low-level motherboard / LPC / Super I/O access used by LibreHardwareMonitor.
+- VYRON checks HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\PawnIO.
+- If missing or older than 2.2.0, VYRON reports it as unavailable; the public edition
+  does not download or install software automatically.
+- Install PawnIO separately from its official source when motherboard low-level features are required.
+- VYRON still starts when PawnIO is absent; motherboard low-level features may be unavailable.
+
+NUGET / MANAGED DEPENDENCIES
+----------------------------
+Direct package:
+- LibreHardwareMonitorLib 0.9.6
+
+LibreHardwareMonitorLib 0.9.6 brings managed/transitive packages such as:
+- DiskInfoToolkit >= 1.1.2
+- HidSharp >= 2.6.4
+- Mono.Posix.NETStandard >= 1.0.0
+- RAMSPDToolkit-NDD >= 1.4.2
+- System.IO.FileSystem.AccessControl >= 5.0.0
+- System.IO.Ports >= 10.0.3
+- System.Management >= 10.0.2
+
+NuGet resolves these at build/restore time. With self-contained publish they travel with the application;
+the user does not install them individually.
+
+GPU DRIVER-PROVIDED RUNTIMES (NOT FORCE-INSTALLED)
+--------------------------------------------------
+NVIDIA driver:
+- nvml.dll
+- nvapi64.dll
+
+AMD Radeon driver/software:
+- atiadlxx.dll (ADL)
+- amdadlx64.dll (ADLX)
+
+OpenCL:
+- OpenCL.dll supplied by the installed GPU/OpenCL driver/runtime.
+
+These are hardware/vendor-specific. GPULAB detects them and degrades gracefully when absent instead of
+silently replacing a user's graphics driver.
+
+WINDOWS BUILT-IN COMPONENTS
+---------------------------
+No separate install:
+- setupapi.dll
+- kernel32.dll
+- WMI / System Management infrastructure
+- Windows registry and Win32 services/APIs
+
+NOT REQUIRED BY GPULAB ITSELF
+-----------------------------
+- Microsoft Visual C++ Redistributable is not a direct requirement of GPULAB managed code.
+- .NET Desktop Runtime is not required when distributed with PUBLISH_EXE.bat self-contained output.

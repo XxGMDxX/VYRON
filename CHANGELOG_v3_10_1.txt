@@ -1,0 +1,13 @@
+GPUControlLab v3.10.1 Beta - Zero Setup dependencies
+====================================================
+
+- Added DependencyManager.
+- PawnIO 2.2.0 is checked before MainForm opens.
+- Missing/outdated PawnIO is downloaded from the official GitHub release and silently installed/upgraded.
+- PawnIO installer SHA-256 is pinned and verified before execution.
+- PawnIO installer exit code 3010 is tracked as reboot-required.
+- Dependency failures are non-fatal and written to %LOCALAPPDATA%\\GPUControlLab\\dependencies.log.
+- Diagnostics now has a Dependencies button.
+- Console commands: deps status / deps ensure.
+- PUBLISH_EXE.bat now creates win-x64 self-contained single-file output so end users do not need .NET installed.
+- Vendor GPU runtimes remain driver-provided and are not force-installed.

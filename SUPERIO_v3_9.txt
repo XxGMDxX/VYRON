@@ -1,0 +1,22 @@
+GPUControlLab v3.9.0 - Super I/O / EC test notes
+================================================
+
+Esta fase esta pensada para estaciones de prueba con muchas motherboards.
+
+En cada placa:
+1. Ejecutar GPULAB como administrador.
+2. Abrir Motherboard / PCIe -> Super I/O / EC.
+3. Pulsar Sondear / refrescar.
+4. Revisar Vendor, Chip, Chip ID, CFG/HWM y numero de sensores.
+5. Pulsar Exportar probe.
+6. Guardar tambien Exportar reporte desde Resumen.
+
+Interpretacion:
+- SuperIO: chip HWM/LPC reconocido por LHM.
+- EmbeddedController: EC de placa/OEM reconocido por LHM.
+- LowLevelProbe: el sondeo LPC encontro datos, pero no existe un nodo completo de sensores.
+- Chip ID source = LHM low-level probe: dato observado en el reporte de sondeo, no inferido del nombre.
+
+Regla de seguridad:
+Esta capa no escribe registros. No se implementara PWM nativo por Nuvoton/ITE/Fintek/Winbond
+hasta validar identificacion y lectura en placas reales.

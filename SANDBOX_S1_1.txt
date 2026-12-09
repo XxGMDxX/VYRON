@@ -1,0 +1,9 @@
+GPUControlLab v3.10.1-S1.1 - Hardware Sandbox UI correction
+
+- Sandbox always starts empty.
+- No recipe is auto-loaded at startup.
+- Only the top toolbar is visible before a recipe is loaded.
+- Recipe-dependent controls (target/status, RAW register UI, generated channels, report area) appear only after explicit recipe load.
+- Recargar / Leer / Restaurar / RAW HEX / Volcado / Capturar base / Comparar are disabled until a recipe is loaded.
+- Loading/reloading a recipe rebuilds the dynamic channel UI from that recipe only.
+- Stable Fan Center and motherboard control backends remain untouched.

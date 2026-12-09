@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "name": "HP OEM · ACPI EC discovery · READ ONLY",
+  "description": "HP-gated EC discovery recipe. Use Capturar base + Comparar/Diff while changing a fan/thermal condition through BIOS or HP software. No EC writes are enabled.",
+  "provider": "acpi-ec",
+  "writeEnabled": false,
+  "pollMs": 0,
+  "target": {
+    "boardContains": ["HP", "Hewlett"]
+  },
+  "allowedWriteRegisters": [],
+  "allowedWriteRanges": [],
+  "watchRanges": [
+    { "label": "EC page", "start": "0x00", "end": "0xFF" }
+  ]
+}

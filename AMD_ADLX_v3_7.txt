@@ -1,0 +1,61 @@
+GPUControlLab v3.7.0 - AMD ADLX implementation notes
+====================================================
+
+GOAL
+----
+Add the modern AMD path without destabilizing the validated v3.6.0 ADL/NVIDIA/PawnIO paths.
+
+IMPLEMENTED
+-----------
+1. AmdAdlxNative
+   - dynamically loads amdadlx64.dll/amdadlx32.dll from the AMD driver/runtime
+   - queries ADLX version/full version
+   - initializes through ADLXInitializeWithCallerAdl when ADL2 is already active
+   - falls back to ADLXInitialize / incompatible-driver initialization where appropriate
+   - requests the installed runtime ABI when it is older than the 1.5.0.124 authoring SDK
+   - enumerates IADLXGPU objects
+   - reads identity/VRAM/BIOS metadata
+   - discovers supported GPU performance metrics
+   - reads current performance metrics
+   - discovers manual GFX/VRAM/Fan/Power tuning support
+
+2. AmdAdlxCapabilityProvider
+   - independent provider merged into HardwareInventory
+   - advertises only queried read capabilities
+   - tuning support flags mean support was detected, NOT that GPUControlLab writes them
+
+3. MainForm integration
+   - ADL2 initializes first only to provide the official shared-context path; ADLX remains the preferred modern telemetry provider
+   - ADLX -> ADL thermal fallback chain
+   - AMD-only Sensors can display ADLX metrics when NVIDIA/NVML is absent
+   - `amd status` shows ADLX + ADL
+   - `adlx status` shows detailed ADLX status and live metrics
+
+SAFETY
+------
+- No ADLX write is performed during discovery.
+- ADLX manual fan write is intentionally deferred. The API edits fan tuning curve states;
+  GPULAB will only expose it after the original state list/ZeroRPM state can be captured,
+  validated, applied, and restored transactionally.
+- ADL fan endpoints keep the existing rule: write + safe restore must both be available.
+
+ABI SOURCE
+----------
+The native binding follows the public AMD ADLX SDK 1.5 headers (ADLX 1.5.0.124), especially:
+- ADLX.h
+- ISystem.h
+- IPerformanceMonitoring.h
+- IGPUTuning.h
+
+Official project: https://github.com/GPUOpen-LibrariesAndSDKs/ADLX
+Official docs: https://gpuopen.com/adlx/
+
+NEXT AMD STEP
+-------------
+Implement transactional ADLX Manual Fan Tuning:
+- capture current fan tuning states
+- capture ZeroRPM state where supported
+- validate proposed states
+- apply GPULAB manual/curve state
+- restore exact previous states on Auto/app close
+Only then claim FanPwmWrite/FanAutoRestore through ADLX.

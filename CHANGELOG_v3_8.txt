@@ -1,0 +1,40 @@
+GPUControlLab v3.8.0 Beta
+========================
+
+Motherboard / Platform
+- Motherboard / PCIe tab is now visible in the main UI.
+- Baseboard manufacturer, product and version.
+- System manufacturer/product/family/SKU.
+- BIOS/UEFI vendor, version, release date and firmware boot mode.
+- Chipset/platform-controller discovery from present PCI devices.
+- LibreHardwareMonitor/PawnIO hardware tree exposed in the board summary.
+- Voltage sensors added to motherboard diagnostics.
+
+PCI / PCI Express
+- Native Windows SetupAPI inventory; no WMI dependency added.
+- DEVPKEY_PciDevice_DeviceType.
+- DEVPKEY_PciDevice_CurrentLinkSpeed / CurrentLinkWidth.
+- DEVPKEY_PciDevice_MaxLinkSpeed / MaxLinkWidth.
+- PCIe generation + lane width + GT/s formatting.
+- PCI vendor/device ID and Windows location.
+- Graphics Card tab shows likely selected GPU current/max PCIe link.
+- Manual Refresh links button.
+
+Diagnostics
+- Export Board Diagnostic Report to TXT.
+- Console: board status
+- Console: pcie status
+
+Capabilities
+- Motherboard identity read.
+- BIOS/UEFI information read.
+- PCI/PCIe topology read.
+- PCIe current/max link read.
+- Super I/O sensor tree read.
+- Chipset/platform controller information.
+
+Safety
+- PCI/PCIe implementation is read-only.
+- No configuration-space writes.
+- No link speed, lane-width or ASPM changes.
+- Existing PawnIO fan writes remain gated by LibreHardwareMonitor IControl.

@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "name": "MSI H61M-P20 G3 · Fintek F71869A test bench",
+  "description": "Recipe de laboratorio para los 3 canales internos FAN1/FAN2/FAN3. CPUFAN1 y SYSFAN2 fueron validados físicamente; SYSFAN1 permanece experimental. Todos los writes se respaldan y pueden restaurarse desde Sandbox.",
+  "provider": "fintek-f718xx",
+  "writeEnabled": true,
+  "pollMs": 1000,
+  "target": {
+    "boardContains": ["H61M-P20", "MS-7788"],
+    "superIoContains": ["F71869A", "F71811"]
+  },
+  "allowedWriteRegisters": ["0x96", "0xA3", "0xB3", "0xC3"],
+  "channels": [
+    {
+      "name": "CPUFAN1 / FAN1",
+      "tachHigh": "0xA0",
+      "tachLow": "0xA1",
+      "pwmWrite": "0xA3",
+      "dutyRead": "0x2D",
+      "modeRegister": "0x96",
+      "modeMask": "0x03",
+      "manualMode": "0x03",
+      "tachClock": 1500000,
+      "tachStoppedRaw": 4095
+    },
+    {
+      "name": "SYSFAN1 / FAN2 · EXP",
+      "tachHigh": "0xB0",
+      "tachLow": "0xB1",
+      "pwmWrite": "0xB3",
+      "dutyRead": "0x2E",
+      "modeRegister": "0x96",
+      "modeMask": "0x0C",
+      "manualMode": "0x0C",
+      "tachClock": 1500000,
+      "tachStoppedRaw": 4095
+    },
+    {
+      "name": "SYSFAN2 / FAN3",
+      "tachHigh": "0xC0",
+      "tachLow": "0xC1",
+      "pwmWrite": "0xC3",
+      "dutyRead": "0x2F",
+      "modeRegister": "0x96",
+      "modeMask": "0x30",
+      "manualMode": "0x30",
+      "tachClock": 1500000,
+      "tachStoppedRaw": 4095
+    }
+  ],
+  "watchRanges": [
+    { "label": "Fan mode", "start": "0x90", "end": "0x9F" },
+    { "label": "FAN1", "start": "0xA0", "end": "0xAF" },
+    { "label": "FAN2", "start": "0xB0", "end": "0xBF" },
+    { "label": "FAN3", "start": "0xC0", "end": "0xCF" }
+  ]
+}

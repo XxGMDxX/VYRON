@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "name": "Acer OEM · ACPI EC discovery · READ ONLY",
+  "description": "Acer/Gateway/Packard Bell-gated EC discovery recipe. AcerGamingFunction is inventoried separately by OEM / EC Lab. No EC writes are enabled.",
+  "provider": "acpi-ec",
+  "writeEnabled": false,
+  "pollMs": 0,
+  "target": {
+    "boardContains": ["Acer", "Gateway", "Packard Bell"]
+  },
+  "allowedWriteRegisters": [],
+  "allowedWriteRanges": [],
+  "watchRanges": [
+    { "label": "EC page", "start": "0x00", "end": "0xFF" }
+  ]
+}

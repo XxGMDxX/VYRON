@@ -1,0 +1,16 @@
+GPUControlLab v3.9.0 Beta
+=========================
+
+- Nueva capa SuperIoProbeBackend de descubrimiento READ-ONLY.
+- Nueva pestaña Motherboard / PCIe -> Super I/O / EC.
+- Identifica nodos SuperIO y EmbeddedController expuestos por LibreHardwareMonitor.
+- Clasificacion inicial: Nuvoton, ITE, Fintek, Winbond, ASUS ATK0110, IPMI/BMC y EC.
+- Lee del reporte diagnostico LHM/PawnIO: config port, HWM base, Device ID y version cuando estan disponibles.
+- Conserva probes parciales aunque LHM no cree un nodo de sensores.
+- Lista por chip: temperaturas, fans/RPM, PWM/control, voltajes y otros sensores.
+- Nuevo export GPULAB_SuperIOProbe_*.txt.
+- Board Report incorpora Super I/O/EC + extracto raw relevante.
+- Nuevos comandos: superio status / superio raw.
+- Nuevas capabilities: SuperIoIdentityRead, EmbeddedControllerRead, SuperIoProbeReport.
+- PCIe LIVE de v3.8.1 se conserva sin cambios.
+- No se habilitan escrituras nativas Super I/O en esta fase.

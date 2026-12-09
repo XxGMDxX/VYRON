@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "name": "Dell OEM · ACPI EC discovery · READ ONLY",
+  "description": "Dell-gated EC discovery recipe for systems not fully covered by Dell Command | Monitor. Use baseline/diff to map changing offsets. No EC writes are enabled.",
+  "provider": "acpi-ec",
+  "writeEnabled": false,
+  "pollMs": 0,
+  "target": {
+    "boardContains": ["Dell"]
+  },
+  "allowedWriteRegisters": [],
+  "allowedWriteRanges": [],
+  "watchRanges": [
+    { "label": "EC page", "start": "0x00", "end": "0xFF" }
+  ]
+}

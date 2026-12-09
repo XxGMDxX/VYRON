@@ -1,0 +1,17 @@
+GPUControlLab v3.1 - PawnIO
+==========================
+
+Arquitectura:
+GPUControlLab
+ -> LibreHardwareMonitorLib 0.9.6
+    -> PawnIO
+       -> Super I/O / EC
+          -> PWM + RPM de headers motherboard
+
+La escritura se realiza mediante IControl:
+  SetSoftware(percent)
+  SetDefault()
+
+Al cerrar, el backend intenta devolver todos los controles a Default.
+
+PawnIO debe instalarse de forma independiente.

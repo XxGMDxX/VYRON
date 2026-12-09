@@ -1,0 +1,16 @@
+bin/
+obj/
+graphify-out/
+*.user
+*.suo
+LabTelemetryConfig.json
+REMOTE_LAB_v3_10.txt
+*.token
+*.secret
+*.log
+*.dump
+*.dmp
+preferences.json
+VYRON-api-scan.txt
+AGENTS.md
+.codex/

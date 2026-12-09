@@ -1,0 +1,77 @@
+GPUControlLab v3.8.1 Beta - Motherboard / PCI Express Platform Layer
+===================================================================
+
+OBJETIVO
+--------
+Ampliar la cobertura de placas base sin atar la UI a un fabricante concreto.
+La v3.8 combina tres fuentes independientes y de solo lectura para inventario:
+
+1) Windows board/firmware inventory
+   - fabricante/modelo/version de placa
+   - fabricante/version/fecha BIOS/UEFI
+   - modo de firmware UEFI/Legacy
+
+2) Windows SetupAPI PCI/PCIe properties
+   - inventario PCI presente
+   - tipo de dispositivo/puerto PCIe
+   - current link speed / width
+   - maximum link speed / width
+   - location + VEN_xxxx / DEV_xxxx
+   - chipset/platform controllers cuando Windows los enumera
+
+3) LibreHardwareMonitor 0.9.6 -> PawnIO
+   - Super I/O / EC que la libreria soporte
+   - temperaturas
+   - voltajes
+   - fan RPM
+   - PWM/control headers
+   - SetSoftware + SetDefault para canales que exponen IControl
+
+PCI EXPRESS
+-----------
+La velocidad se lee con las propiedades DEVPKEY_PciDevice_* de Windows:
+  CurrentLinkSpeed (PID 9)
+  CurrentLinkWidth (PID 10)
+  MaxLinkSpeed (PID 11)
+  MaxLinkWidth (PID 12)
+
+Se presenta como, por ejemplo:
+  Current: PCIe 3.0 x8 · 8.0 GT/s
+  Maximum: PCIe 4.0 x16 · 16.0 GT/s
+
+El valor CURRENT puede ser inferior al MAXIMUM por negociacion del enlace,
+configuracion de BIOS/CPU/slot, reparto de lanes o estados de energia.
+
+COBERTURA DE MOTHERBOARDS
+-------------------------
+GPULAB no mantiene una lista artificial por modelo. El soporte se obtiene de
+la deteccion real del Super I/O/EC que LibreHardwareMonitor/PawnIO pueda abrir.
+Esto permite cubrir familias Nuvoton, ITE, Fintek, Winbond/SMSC y controladores
+adicionales a medida que LibreHardwareMonitor los soporte, sin reescribir Fan Center.
+
+SEGURIDAD
+---------
+- Inventario de board/BIOS/PCIe: read-only.
+- El escaneo PCIe NO escribe configuracion PCI.
+- GPULAB no cambia link speed, lane width ni ASPM.
+- PWM solo se habilita cuando LibreHardwareMonitor expone IControl.
+- AUTO usa SetDefault() para devolver el canal al firmware/BIOS.
+
+UI
+--
+Pestana Motherboard / PCIe:
+  Resumen      -> board, BIOS/UEFI, chipset/controllers y arbol Super I/O
+  Fans / PWM   -> controles, RPM, temperaturas y voltajes
+  PCI Express  -> todos los dispositivos PCI y current/max link
+
+REPORTES / CONSOLA
+------------------
+Boton: Exportar reporte
+
+Console:
+  board status
+  pcie status
+  mb status
+  mb set <id> <0-100>
+  mb auto <id>
+  mb auto-all

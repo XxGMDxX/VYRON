@@ -1,0 +1,55 @@
+GPUControlLab v3.6.0 - AMD backend implementation notes
+======================================================
+
+GOAL OF THIS PHASE
+------------------
+Add a real AMD backend without destabilizing the validated v3.5.2 NVIDIA/PawnIO paths.
+
+IMPLEMENTED
+-----------
+1. AmdAdlNative
+   - dynamic AMD ADL runtime loading
+   - Radeon adapter enumeration
+   - read-only capability probing
+   - OD5 telemetry
+   - guarded fan manual/default operations
+
+2. AmdAdlCapabilityProvider
+   - contributes AMD capabilities to HardwareInventory
+   - does not perform test writes
+
+3. AmdAdlFanEndpointDriver
+   - plugs AMD fan control into IFanEndpointDriver
+   - Fan Center does not need AMD-specific write logic
+
+4. AmdAdlxRuntimeProbe
+   - detects modern ADLX runtime/version only
+   - intentionally claims no ADLX capabilities yet
+
+5. MainForm integration
+   - AMD initialization/diagnostics
+   - AMD provider added to capability inventory
+   - safe AMD fan endpoints added to Fan Center
+   - AMD fallback temperature for OpenCL thermal guard/curves on AMD-only systems
+   - best-effort restore to AMD Default on application close after a manual write
+
+SAFETY RULES
+------------
+- Never write during capability discovery.
+- Never expose an AMD ADL fan endpoint if default/auto restore is unavailable.
+- Do not pretend OD5 controls cover modern Radeon generations that require newer interfaces.
+- ADLX runtime presence alone is not a capability.
+
+NEXT AMD PHASE
+--------------
+Implement a focused ADLX C# binding for:
+- GPU enumeration
+- performance monitoring support queries
+- temperature / hotspot
+- core and VRAM clocks
+- utilization
+- power
+- fan RPM and fan duty where supported
+- GPU tuning / fan tuning support discovery
+
+Only after support discovery is reliable should ADLX fan writes be surfaced in Fan Center.

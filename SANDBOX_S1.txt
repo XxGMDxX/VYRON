@@ -1,0 +1,61 @@
+GPUControlLab v3.10.1-S1 - Hardware Sandbox
+============================================
+
+Goal
+----
+Test Super I/O parameters without rebuilding GPUControlLab for every experiment.
+The Sandbox consumes external *.gpulab.json recipe files.
+
+This S1 engine implements provider:
+  fintek-f718xx
+
+Sandbox UI
+----------
+- Cargar receta: load an external recipe.
+- Recargar: reload the same file after replacing/editing it.
+- Leer / refrescar: read live channel state.
+- Restaurar sesion: restore every register first modified by the Sandbox session.
+- RAW HEX: full 00-FF live register view.
+- Volcado: export recipe summary + raw hex + baseline diff.
+- Capturar base: save a 256-byte baseline.
+- Comparar / Diff: show registers that changed from baseline.
+- RAW register read/write controls: write is enabled only for addresses explicitly present in allowedWriteRegisters.
+
+Safety model
+------------
+1. The recipe must match the motherboard and Super I/O target.
+2. writeEnabled must be true.
+3. Every writable address must be explicitly allowlisted in the recipe.
+4. The original byte is saved on the first write of the session.
+5. Every write is read back immediately.
+6. Restaurar sesion restores the original values.
+7. GPULAB also attempts a Sandbox restore on application close.
+8. Recipes do not replace Fan Center, MotherboardPawnBackend, UnifiedFanManager or FanCurveEditor.
+
+Recipe location
+---------------
+Default example:
+  Sandbox\Recipes\fintek_f71869a_msi_h61.gpulab.json
+
+After this version is compiled once, new test parameters can normally be distributed as only a *.gpulab.json file.
+Copy the new recipe anywhere and use Cargar receta, or replace the default file and press Recargar.
+
+Current default recipe
+----------------------
+MSI H61M-P20 (G3) / MS-7788
+Fintek F71869A/F71811
+
+Allowed writes:
+  CR96  fan mode bits
+  CRA3  FAN1 duty
+  CRB3  FAN2 duty
+  CRC3  FAN3 duty
+
+Channels:
+  FAN1 -> CPUFAN1 (physically validated)
+  FAN2 -> SYSFAN1 (experimental / pending final mapping)
+  FAN3 -> SYSFAN2 (physically validated)
+
+Important
+---------
+The Sandbox is a laboratory feature. A recipe can intentionally alter hardware registers that the recipe explicitly allowlists. Use Restaurar sesion after a test and avoid loading recipes from untrusted sources.

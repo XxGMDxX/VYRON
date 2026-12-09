@@ -1,0 +1,5 @@
+GPUControlLab v3.10.0 Beta - Public build history
+=================================================
+- Based on validated v3.9.0 Super I/O/EC probe branch.
+- Remote LabLink/telemetry functionality is retained only in the private work copy and is excluded from the public build.
+- Existing Fan Center, NVIDIA, AMD ADL/ADLX, motherboard, Super I/O/EC and PCIe LIVE behavior preserved.

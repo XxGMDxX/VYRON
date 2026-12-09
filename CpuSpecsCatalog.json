@@ -1,0 +1,53 @@
+[
+  {
+    "MatchName": "Intel(R) Core(TM) i5-10400 CPU @ 2.90GHz",
+    "Microarchitecture": "Comet Lake",
+    "Codename": "Comet Lake-S",
+    "Socket": "LGA1200",
+    "BaseFrequency": "2900 MHz",
+    "TurboMaximum": "4300 MHz",
+    "Tdp": "65 W",
+    "Lithography": "14 nm",
+    "CacheL1": "384 KB",
+    "CacheL2": "1536 KB",
+    "CacheL3": "12 MB",
+    "NominalCores": "6",
+    "NominalThreads": "12",
+    "Source": "Intel ARK nominal specification"
+  },
+  {
+    "MatchName": "Intel(R) Core(TM) i5-10400F CPU @ 2.90GHz",
+    "Microarchitecture": "Comet Lake", "Codename": "Comet Lake-S", "Socket": "LGA1200",
+    "BaseFrequency": "2900 MHz", "TurboMaximum": "4300 MHz", "Tdp": "65 W", "Lithography": "14 nm",
+    "CacheL1": "384 KB", "CacheL2": "1536 KB", "CacheL3": "12 MB", "NominalCores": "6", "NominalThreads": "12",
+    "Source": "Intel ARK nominal specification"
+  },
+  {
+    "MatchName": "Intel(R) Core(TM) i7-10700 CPU @ 2.90GHz",
+    "Microarchitecture": "Comet Lake", "Codename": "Comet Lake-S", "Socket": "LGA1200",
+    "BaseFrequency": "2900 MHz", "TurboMaximum": "4800 MHz", "Tdp": "65 W", "Lithography": "14 nm",
+    "CacheL1": "512 KB", "CacheL2": "2048 KB", "CacheL3": "16 MB", "NominalCores": "8", "NominalThreads": "16",
+    "Source": "Intel ARK nominal specification"
+  },
+  {
+    "MatchName": "AMD Ryzen 5 5600X 6-Core Processor",
+    "Microarchitecture": "Zen 3", "Codename": "Vermeer", "Socket": "AM4",
+    "BaseFrequency": "3700 MHz", "TurboMaximum": "4600 MHz", "Tdp": "65 W", "Lithography": "7 nm",
+    "CacheL1": "384 KB", "CacheL2": "3 MB", "CacheL3": "32 MB", "NominalCores": "6", "NominalThreads": "12",
+    "Source": "AMD product specifications"
+  },
+  {
+    "MatchName": "AMD Ryzen 7 5800X 8-Core Processor",
+    "Microarchitecture": "Zen 3", "Codename": "Vermeer", "Socket": "AM4",
+    "BaseFrequency": "3800 MHz", "TurboMaximum": "4700 MHz", "Tdp": "105 W", "Lithography": "7 nm",
+    "CacheL1": "512 KB", "CacheL2": "4 MB", "CacheL3": "32 MB", "NominalCores": "8", "NominalThreads": "16",
+    "Source": "AMD product specifications"
+  },
+  {
+    "MatchName": "AMD Ryzen 5 7600 6-Core Processor",
+    "Microarchitecture": "Zen 4", "Codename": "Raphael", "Socket": "AM5",
+    "BaseFrequency": "3800 MHz", "TurboMaximum": "5100 MHz", "Tdp": "65 W", "Lithography": "5 nm",
+    "CacheL1": "384 KB", "CacheL2": "6 MB", "CacheL3": "32 MB", "NominalCores": "6", "NominalThreads": "12",
+    "Source": "AMD product specifications"
+  }
+]
