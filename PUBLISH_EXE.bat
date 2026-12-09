@@ -20,6 +20,17 @@ dotnet publish -c Release -r win-x64 --self-contained true ^
   -p:DebugSymbols=false
 if errorlevel 1 goto :error
 
+echo Publishing VYRON updater...
+dotnet publish Updater\VYRON.Updater.csproj -c Release -r win-x64 --self-contained true ^
+  -p:PublishSingleFile=true ^
+  -p:IncludeNativeLibrariesForSelfExtract=true ^
+  -p:EnableCompressionInSingleFile=true ^
+  -p:PublishTrimmed=false ^
+  -p:DebugType=None ^
+  -p:DebugSymbols=false ^
+  -o bin\Release\net10.0-windows\win-x64\publish
+if errorlevel 1 goto :error
+
 echo.
 echo ===========================================================
 echo PUBLISH OK - END USERS DO NOT NEED .NET INSTALLED

@@ -11,6 +11,7 @@ This repository is the public edition. It does not include LabLink, remote telem
 - GPU details for NVIDIA, AMD and Intel when the installed driver exposes them;
 - CPU identification from `Win32_Processor` and CPU telemetry from LibreHardwareMonitor;
 - fan controls and fan-curve sensor selection;
+- optional GitHub Release updates with SHA-256 verification;
 - PCIe information;
 - Super I/O read-only diagnostics.
 
@@ -40,6 +41,8 @@ The executable is `bin/Release/net10.0-windows/VYRON.exe`. `BUILD.bat` performs 
 ## Publish
 
 Run `PUBLISH_EXE.bat` to create a self-contained `win-x64` package. Review the resulting folder before distributing it.
+
+The updater checks only the public `XxGMDxX/VYRON` GitHub Releases endpoint. It downloads a release asset only after the user requests the update, verifies its SHA-256 digest, closes VYRON and uses `VYRON.Updater.exe` to replace the installation.
 
 ## GitHub checklist
 
