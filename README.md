@@ -42,6 +42,8 @@ The executable is `bin/Release/net10.0-windows/VYRON.exe`. `BUILD.bat` performs 
 
 Run `PUBLISH_EXE.bat` to create a self-contained `win-x64` package. Review the resulting folder before distributing it.
 
+For end users, the recommended artifact is `VYRON-1.0.0-Setup.exe`, generated from `Installer/VYRON.iss` with Inno Setup. The installed folder is intentionally small: the self-contained `VYRON.exe`, `VYRON.Updater.exe`, the offline CPU catalog, the logo and sandbox recipes.
+
 The updater checks only the public `XxGMDxX/VYRON` GitHub Releases endpoint. It downloads a release asset only after the user requests the update, verifies its SHA-256 digest, closes VYRON and uses `VYRON.Updater.exe` to replace the installation.
 
 ## GitHub checklist

@@ -3492,9 +3492,32 @@ namespace GPUControlLab
             DiscoverUnifiedFans();
             UpdateFanCenterTelemetry(true);
             RefreshLive();
+            BeginAutomaticUpdateCheck();
             if (_startMinimized)
             {
                 BeginInvoke(new Action(() => WindowState = FormWindowState.Minimized));
+            }
+        }
+
+        private async void BeginAutomaticUpdateCheck()
+        {
+            try
+            {
+                UpdateInfo info = await _updateService.CheckLatestAsync();
+                if (IsDisposed || !info.Available) return;
+
+                if (MessageBox.Show(this, "Hay una actualización de VYRON disponible: " + info.Version +
+                    ". ¿Quieres descargarla ahora?", "Actualización disponible", MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Information) != DialogResult.Yes)
+                    return;
+
+                await _updateService.DownloadAndLaunchAsync(info, Environment.ProcessId,
+                    AppContext.BaseDirectory, Application.ExecutablePath);
+                Close();
+            }
+            catch
+            {
+                // Automatic checks are silent when GitHub is offline or unavailable.
             }
         }
 

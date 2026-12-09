@@ -21,19 +21,35 @@ jobs:
       - name: Build
         run: dotnet build GPUControlLab.csproj -c Release --no-restore
       - name: Publish VYRON
-        run: dotnet publish GPUControlLab.csproj -c Release -r win-x64 --self-contained true -o publish/VYRON
+        run: dotnet publish GPUControlLab.csproj -c Release -r win-x64 --self-contained true -o publish/VYRON -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=false -p:DebugType=None -p:DebugSymbols=false
       - name: Publish updater
-        run: dotnet publish Updater/VYRON.Updater.csproj -c Release -r win-x64 --self-contained true -o publish/VYRON
+        run: dotnet publish Updater/VYRON.Updater.csproj -c Release -r win-x64 --self-contained true -o publish/Updater -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=false -p:DebugType=None -p:DebugSymbols=false
+      - name: Prepare installer source
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force publish/Package, publish/Package/Sandbox/Recipes | Out-Null
+          Copy-Item publish/VYRON/VYRON.exe publish/Package/VYRON.exe -Force
+          Copy-Item publish/Updater/VYRON.Updater.exe publish/Package/VYRON.Updater.exe -Force
+          Copy-Item CpuSpecsCatalog.json, Vyron_02_Cristal.png publish/Package/ -Force
+          Copy-Item Sandbox/Recipes/* publish/Package/Sandbox/Recipes/ -Force
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup --no-progress -y
+      - name: Build installer
+        shell: pwsh
+        run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" Installer/VYRON.iss'
       - name: Package release
         shell: pwsh
-        run: Compress-Archive -Path publish/VYRON/* -DestinationPath publish/VYRON-win-x64.zip
+        run: Compress-Archive -Path publish/Package/* -DestinationPath publish/VYRON-win-x64.zip
       - name: Upload VYRON artifact
         uses: actions/upload-artifact@v4
         with:
           name: VYRON-${{ github.ref_name }}
-          path: publish/VYRON-win-x64.zip
+          path: |
+            publish/VYRON-win-x64.zip
+            publish/Installer/VYRON-*-Setup.exe
       - name: Create GitHub release
         if: startsWith(github.ref, 'refs/tags/')
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${{ github.ref_name }}" publish/VYRON-win-x64.zip --generate-notes --verify-tag
+        run: gh release create "${{ github.ref_name }}" publish/VYRON-win-x64.zip publish/Installer/VYRON-*-Setup.exe --generate-notes --verify-tag
