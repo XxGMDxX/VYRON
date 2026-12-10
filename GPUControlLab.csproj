@@ -13,10 +13,10 @@
     <Title>VYRON</Title>
     <Product>VYRON</Product>
     <Description>GPU and hardware telemetry control for Windows</Description>
-    <Version>1.0.4</Version>
-    <InformationalVersion>1.0.4</InformationalVersion>
-    <AssemblyVersion>1.0.4.0</AssemblyVersion>
-    <FileVersion>1.0.4.0</FileVersion>
+    <Version>1.0.5</Version>
+    <InformationalVersion>1.0.5</InformationalVersion>
+    <AssemblyVersion>1.0.5.0</AssemblyVersion>
+    <FileVersion>1.0.5.0</FileVersion>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="OpenClStress.cs" />

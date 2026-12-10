@@ -1,5 +1,9 @@
 # Changelog
 
+## VYRON 1.0.5
+
+- Published the Dell SMM/ACPI fan backend in the installer and ZIP package.
+
 ## VYRON 1.0.4
 
 - Fixed first-hop updates from older installations by launching the updater extracted from the downloaded package.
