@@ -27,6 +27,7 @@ namespace GPUControlLab
         private readonly AcpiEcBackend _acpiEc;
         private readonly OemEcProbeBackend _oemEc;
         private readonly HardwareSandboxEngine _sandbox;
+        private readonly DellSmmFanBackend _dellSmm = new DellSmmFanBackend();
         private readonly BoardInfoBackend _boardInfo = new BoardInfoBackend();
         private readonly PciExpressBackend _pcie = new PciExpressBackend();
         private readonly UnifiedFanManager _fanManager = new UnifiedFanManager();
@@ -1640,6 +1641,24 @@ namespace GPUControlLab
         private void DiscoverUnifiedFans()
         {
             _fanManager.Fans.Clear();
+
+            if (_dellSmm.IsSupported && _dellSmm.TryGetFanRpm(0, out float rpm))
+            {
+                // The Dell token interface controls the firmware fan policy globally;
+                // exposing separate endpoints would falsely suggest independent PWM.
+                _fanManager.Fans.Add(new UnifiedFanManager.FanEndpoint
+                {
+                    Key = "dell-smm:system",
+                    DisplayName = "Dell System Fans",
+                    Subtitle = "Dell SMM/ACPI · firmware levels",
+                    Backend = UnifiedFanManager.FanBackend.DellSmm,
+                    BackendIndex = 0,
+                    Driver = new DellSmmFanEndpointDriver(_dellSmm, 0),
+                    CurveSupported = true,
+                    CurveSupportReason = "Control global Dell por niveles; no PWM continuo",
+                    Rpm = rpm
+                });
+            }
 
             if (_nvmlDevice != IntPtr.Zero &&
                 _nvml.TryGetNumFans(_nvmlDevice, out uint count, out int status))

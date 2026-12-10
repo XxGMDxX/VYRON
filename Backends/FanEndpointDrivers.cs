@@ -2,6 +2,31 @@
 
 namespace GPUControlLab.Backends
 {
+    internal sealed class DellSmmFanEndpointDriver : UnifiedFanManager.IFanEndpointDriver
+    {
+        private readonly DellSmmFanBackend _backend;
+        private readonly int _fanIndex;
+
+        public string BackendName => "Dell SMM/ACPI";
+
+        public DellSmmFanEndpointDriver(DellSmmFanBackend backend, int fanIndex)
+        {
+            _backend = backend;
+            _fanIndex = fanIndex;
+        }
+
+        public void Refresh(UnifiedFanManager.FanEndpoint endpoint)
+        {
+            if (_backend.TryGetFanRpm(_fanIndex, out float rpm)) endpoint.Rpm = rpm;
+        }
+
+        public bool SetManual(UnifiedFanManager.FanEndpoint endpoint, int percent, out string message)
+            => _backend.SetManual(percent, out message);
+
+        public bool SetAuto(UnifiedFanManager.FanEndpoint endpoint, out string message)
+            => _backend.SetAuto(out message);
+    }
+
     internal sealed class NvmlFanEndpointDriver : UnifiedFanManager.IFanEndpointDriver
     {
         private readonly NvmlNative _nvml;

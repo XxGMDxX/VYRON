@@ -17,6 +17,7 @@ namespace GPUControlLab
             SuperIo,
             EmbeddedController,
             FintekNative
+            ,DellSmm
         }
 
         public enum FanMode
