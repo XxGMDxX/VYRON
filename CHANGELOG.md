@@ -1,5 +1,10 @@
 # Changelog
 
+## VYRON 1.0.6
+
+- Added visible download progress and staged update logging.
+- Accepted Dell ACPI management interface variants such as `PNP0C14\\0` and `PNP0C14\\OPT1`.
+
 ## VYRON 1.0.5
 
 - Published the Dell SMM/ACPI fan backend in the installer and ZIP package.

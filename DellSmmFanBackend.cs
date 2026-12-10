@@ -16,7 +16,6 @@ namespace GPUControlLab
         private const string BDat = "BDat";
         private const string BFn = "BFn";
         private const string DoBFn = "DoBFn";
-        private const string PnpInstance = @"ACPI\PNP0C14\0_0";
 
         // Dell SMI token protocol values used by the public Dell SMBIOS tooling.
         private const uint FanOverrideEnable = 0x02FD;
@@ -96,7 +95,7 @@ namespace GPUControlLab
                 foreach (ManagementObject item in searcher.Get())
                 {
                     string instance = item["InstanceName"]?.ToString() ?? "";
-                    if (instance.Equals(PnpInstance, StringComparison.OrdinalIgnoreCase))
+                    if (IsDellAcpiManagementInstance(instance))
                     {
                         hasInterface = true;
                         break;
@@ -167,7 +166,7 @@ namespace GPUControlLab
                 foreach (ManagementObject function in searcher.Get())
                 {
                     string instance = function["InstanceName"]?.ToString() ?? "";
-                    if (!instance.Equals(PnpInstance, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!IsDellAcpiManagementInstance(instance)) continue;
                     using ManagementBaseObject parameters = function.GetMethodParameters(DoBFn);
                     parameters["Data"] = data;
                     using ManagementBaseObject result = (ManagementBaseObject)function.InvokeMethod(DoBFn, parameters, null)["Data"];
@@ -188,6 +187,14 @@ namespace GPUControlLab
                 Impersonation = ImpersonationLevel.Impersonate,
                 Timeout = TimeSpan.FromSeconds(3)
             });
+        }
+
+        private static bool IsDellAcpiManagementInstance(string instance)
+        {
+            // Firmware revisions expose this as PNP0C14\\0, PNP0C14\\0_0 or
+            // PNP0C14\\OPT1. Accept the family and let the read-only token test
+            // decide whether it is actually Dell-compatible.
+            return instance.IndexOf("PNP0C14", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         private struct SmiMessage

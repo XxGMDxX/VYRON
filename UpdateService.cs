@@ -51,15 +51,33 @@ namespace GPUControlLab
             };
         }
 
-        public async Task<string> DownloadAndLaunchAsync(UpdateInfo update, int processId, string targetDirectory, string restartPath)
+        public async Task<string> DownloadAndLaunchAsync(UpdateInfo update, int processId, string targetDirectory, string restartPath, IProgress<UpdateDownloadProgress> progress = null)
         {
             if (update == null || !update.Available || string.IsNullOrWhiteSpace(update.DownloadUrl))
                 throw new InvalidOperationException("No hay un paquete de actualización disponible.");
 
             string package = Path.Combine(Path.GetTempPath(), "VYRON-update-" + update.Version + ".zip");
-            byte[] bytes = await Client.GetByteArrayAsync(update.DownloadUrl).ConfigureAwait(false);
-            await File.WriteAllBytesAsync(package, bytes).ConfigureAwait(false);
+            Log("Starting download " + update.Version + " from " + update.DownloadUrl);
+            using (HttpResponseMessage response = await Client.GetAsync(update.DownloadUrl, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false))
+            {
+                response.EnsureSuccessStatusCode();
+                long total = response.Content.Headers.ContentLength ?? -1;
+                await using Stream input = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
+                await using FileStream output = new FileStream(package, FileMode.Create, FileAccess.Write, FileShare.None, 1024 * 64, true);
+                byte[] buffer = new byte[1024 * 64];
+                long downloaded = 0;
+                int read;
+                while ((read = await input.ReadAsync(buffer, 0, buffer.Length).ConfigureAwait(false)) > 0)
+                {
+                    await output.WriteAsync(buffer, 0, read).ConfigureAwait(false);
+                    downloaded += read;
+                    progress?.Report(new UpdateDownloadProgress(downloaded, total));
+                }
+            }
+            Log("Download complete: " + package);
+            progress?.Report(new UpdateDownloadProgress(1, 1));
             VerifyDigest(package, update.Digest);
+            Log("Digest verified.");
 
             // Launch the updater extracted from this package. Older installed
             // updaters cannot replace their own locked executable and hide errors.
@@ -81,7 +99,13 @@ namespace GPUControlLab
                 Verb = "runas",
                 WorkingDirectory = AppContext.BaseDirectory
             });
+            Log("Temporary updater launched: " + updater);
             return package;
+        }
+
+        private static void Log(string message)
+        {
+            try { File.AppendAllText(Path.Combine(Path.GetTempPath(), "VYRON-update.log"), DateTime.Now.ToString("O") + " " + message + Environment.NewLine); } catch { }
         }
 
         private static void VerifyDigest(string path, string digest)
@@ -101,6 +125,18 @@ namespace GPUControlLab
             client.DefaultRequestHeaders.UserAgent.ParseAdd("VYRON-Updater/1.0");
             client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
             return client;
+        }
+    }
+
+    internal readonly struct UpdateDownloadProgress
+    {
+        public readonly long Downloaded;
+        public readonly long Total;
+
+        public UpdateDownloadProgress(long downloaded, long total)
+        {
+            Downloaded = downloaded;
+            Total = total;
         }
     }
 }

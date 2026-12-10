@@ -3412,8 +3412,7 @@ namespace GPUControlLab
                         "Actualización disponible", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes)
                         return;
 
-                    await _updateService.DownloadAndLaunchAsync(info, Environment.ProcessId,
-                        AppContext.BaseDirectory, Application.ExecutablePath);
+                    await DownloadAndLaunchUpdateAsync(info);
                     Close();
                 }
                 catch (Exception ex)
@@ -3559,13 +3558,29 @@ namespace GPUControlLab
                     MessageBoxIcon.Information) != DialogResult.Yes)
                     return;
 
-                await _updateService.DownloadAndLaunchAsync(info, Environment.ProcessId,
-                    AppContext.BaseDirectory, Application.ExecutablePath);
+                await DownloadAndLaunchUpdateAsync(info);
                 Close();
             }
             catch
             {
                 // Automatic checks are silent when GitHub is offline or unavailable.
+            }
+        }
+
+        private async Task DownloadAndLaunchUpdateAsync(UpdateInfo info)
+        {
+            using var progressWindow = new UpdateProgressForm(info.Version);
+            progressWindow.Show(this);
+            progressWindow.BringToFront();
+            try
+            {
+                var progress = new Progress<UpdateDownloadProgress>(progressWindow.Report);
+                await _updateService.DownloadAndLaunchAsync(info, Environment.ProcessId,
+                    AppContext.BaseDirectory, Application.ExecutablePath, progress);
+            }
+            finally
+            {
+                if (!progressWindow.IsDisposed) progressWindow.Close();
             }
         }
 
