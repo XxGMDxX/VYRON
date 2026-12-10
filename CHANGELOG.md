@@ -1,5 +1,12 @@
 # Changelog
 
+## VYRON 1.0.3
+
+- Fixed updater replacement flow, retry diagnostics and updater log reporting.
+- Preserved live PCIe values during transient Windows property failures and improved native refresh handling.
+- Added read-only OEM/EC/USB/SMBus/I2C and driver inventory to exported board reports.
+- Added a reduced WMI CPU fallback for older Intel systems.
+
 ## VYRON 1.0.2
 
 - Added Inno Setup installer with elevated installation and uninstallation.

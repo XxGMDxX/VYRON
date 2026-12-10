@@ -136,8 +136,12 @@ namespace GPUControlLab
                     string instance = GetInstanceId(infoSet, ref devInfo);
                     if (!string.IsNullOrWhiteSpace(instance) && byInstance.TryGetValue(instance, out PciDeviceInfo item))
                     {
-                        item.CurrentLinkSpeedCode = GetPciUInt(infoSet, ref devInfo, 9);
-                        item.CurrentLinkWidth = GetPciUInt(infoSet, ref devInfo, 10);
+                        // A transiently unavailable property must not erase the last
+                        // usable reading; this is common on older mobile GPUs.
+                        uint? currentSpeed = GetPciUInt(infoSet, ref devInfo, 9);
+                        uint? currentWidth = GetPciUInt(infoSet, ref devInfo, 10);
+                        if (currentSpeed.HasValue) item.CurrentLinkSpeedCode = currentSpeed;
+                        if (currentWidth.HasValue) item.CurrentLinkWidth = currentWidth;
                         // Max values normally do not change, but refresh them when Windows exposes them.
                         uint? maxSpeed = GetPciUInt(infoSet, ref devInfo, 11);
                         uint? maxWidth = GetPciUInt(infoSet, ref devInfo, 12);

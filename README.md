@@ -1,6 +1,6 @@
 # VYRON
 
-VYRON 1.0.2 is a Windows hardware telemetry and control utility for GPU, CPU, fans, PCIe and Super I/O diagnostics.
+VYRON 1.0.3 is a Windows hardware telemetry and control utility for GPU, CPU, fans, PCIe and Super I/O diagnostics.
 
 ## Public build
 
@@ -23,6 +23,8 @@ The CPU identity pipeline also checks guarded CPUID leaves for family/model/step
 
 Diagnostics provides NVAPI/NVML/AMD backend status and `HW JSON` export. The export includes CPU identity provenance, WMI/CPUID errors, sensor names/identifiers and the values used by the GPU/CPU views.
 
+The Diagnostics tab also includes `OEM/EC dump`. It runs only when pressed, asks for a destination and saves a read-only inventory of ACPI/EC, SMBus, USB, I2C, Dell/OMCI and related Windows PnP/drivers.
+
 ## Requirements
 
 - Windows x64
@@ -42,7 +44,7 @@ The executable is `bin/Release/net10.0-windows/VYRON.exe`. `BUILD.bat` performs 
 
 Run `PUBLISH_EXE.bat` to create a self-contained `win-x64` package. Review the resulting folder before distributing it.
 
-For end users, the recommended artifact is `VYRON-1.0.2-Setup.exe`, generated from `Installer/VYRON.iss` with Inno Setup. The installed folder is intentionally small: the self-contained `VYRON.exe`, `VYRON.Updater.exe`, the icon, offline CPU catalog, logo and sandbox recipes.
+For end users, the recommended artifact is `VYRON-1.0.3-Setup.exe`, generated from `Installer/VYRON.iss` with Inno Setup. The installed folder is intentionally small: the self-contained `VYRON.exe`, `VYRON.Updater.exe`, the icon, offline CPU catalog, logo and sandbox recipes.
 
 The updater checks only the public `XxGMDxX/VYRON` GitHub Releases endpoint. It downloads a release asset only after the user requests the update, verifies its SHA-256 digest, closes VYRON and uses `VYRON.Updater.exe` to replace the installation.
 
@@ -52,8 +54,8 @@ The updater checks only the public `XxGMDxX/VYRON` GitHub Releases endpoint. It 
 2. Copy the contents of `GitHub_Public` into the repository root.
 3. Confirm that `.gitignore` excludes `bin/`, `obj/`, local settings, dumps and logs.
 4. Review `SECURITY_AUDIT.md` and search the source for private URLs, IPs, tokens and local paths.
-5. Commit the source, `README.md`, `LICENSE` and the current version (`1.0.2`). This repository uses the MIT license; review third-party dependency notices separately.
-6. Build and test the Release artifact before creating a GitHub release/tag such as `v1.0.2`.
+5. Commit the source, `README.md`, `LICENSE` and the current version (`1.0.3`). This repository uses the MIT license; review third-party dependency notices separately.
+6. Build and test the Release artifact before creating a GitHub release/tag such as `v1.0.3`.
 
 ### Optional GitHub CLI flow
 
@@ -63,11 +65,11 @@ After installing GitHub CLI, authenticate locally with `gh auth login`. Then, fr
 gh auth status
 git init
 git add .
-git commit -m "VYRON 1.0.2"
+git commit -m "VYRON 1.0.3"
 gh repo create VYRON --public --source . --remote origin --push
-git tag v1.0.2
-git push origin v1.0.2
-gh release create v1.0.2 --generate-notes
+git tag v1.0.3
+git push origin v1.0.3
+gh release create v1.0.3 --generate-notes
 ```
 
 Replace `VYRON` and `--public` if you choose another repository name or visibility.

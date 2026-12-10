@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Management;
 using Microsoft.Win32;
+using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics.X86;
 
 namespace GPUControlLab
@@ -78,6 +79,7 @@ namespace GPUControlLab
             {
                 ApplyLocalFallback(result);
                 result.WmiError = ex.GetType().Name + ": " + ex.Message;
+                TryReadMinimalWmi(result);
                 MergeCpuid(result, CpuCpuidBackend.Read());
                 ApplyCatalog(result);
                 result.Source = "Local fallback (WMI: " + ex.GetType().Name + ")";
@@ -153,9 +155,42 @@ namespace GPUControlLab
             catch { }
 
             if (result.LogicalProcessors == "N/A")
-                result.LogicalProcessors = Environment.ProcessorCount.ToString();
+            {
+                try
+                {
+                    uint active = GetActiveProcessorCount(ushort.MaxValue);
+                    result.LogicalProcessors = active > 0 ? active.ToString() : Environment.ProcessorCount.ToString();
+                }
+                catch { result.LogicalProcessors = Environment.ProcessorCount.ToString(); }
+            }
             if (result.Architecture == "N/A")
                 result.Architecture = Environment.Is64BitProcess ? "x64" : "x86";
+        }
+
+        private static void TryReadMinimalWmi(CpuIdentityInfo result)
+        {
+            try
+            {
+                using var searcher = new ManagementObjectSearcher(
+                    "SELECT Name, Manufacturer, NumberOfCores, NumberOfLogicalProcessors, " +
+                    "MaxClockSpeed, Architecture, AddressWidth, DataWidth FROM Win32_Processor");
+                using ManagementObjectCollection rows = searcher.Get();
+                foreach (ManagementObject cpu in rows)
+                {
+                    Use(ref result.Name, Text(Get(cpu, "Name")));
+                    Use(ref result.Manufacturer, Text(Get(cpu, "Manufacturer")));
+                    Use(ref result.PhysicalCores, Number(Get(cpu, "NumberOfCores")));
+                    Use(ref result.LogicalProcessors, Number(Get(cpu, "NumberOfLogicalProcessors")));
+                    Use(ref result.MaxWmiFrequency, Mhz(Get(cpu, "MaxClockSpeed")));
+                    Use(ref result.Architecture, ArchitectureName(Get(cpu, "Architecture"), Get(cpu, "DataWidth"), Get(cpu, "AddressWidth")));
+                    break;
+                }
+            }
+            catch (Exception ex)
+            {
+                if (string.IsNullOrWhiteSpace(result.WmiError))
+                    result.WmiError = ex.GetType().Name + ": " + ex.Message;
+            }
         }
 
         private static string Text(object value)
@@ -217,5 +252,8 @@ namespace GPUControlLab
             if (Bmi2.IsSupported) flags.Add("BMI2");
             return flags.Count == 0 ? "N/A" : string.Join(", ", flags);
         }
+
+        [DllImport("kernel32.dll")]
+        private static extern uint GetActiveProcessorCount(ushort groupNumber);
     }
 }

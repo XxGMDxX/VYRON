@@ -1,4 +1,4 @@
-VYRON 1.0.2 - Public Edition
+VYRON 1.0.3 - Public Edition
 
 For the current build and GitHub publication instructions, see README.md.
 

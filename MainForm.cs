@@ -35,6 +35,7 @@ namespace GPUControlLab
         private readonly StartupService _startupService = new StartupService();
         private readonly UpdateService _updateService = new UpdateService();
         private readonly HardwareInventory _hardwareInventory = new HardwareInventory();
+        private readonly PlatformDeviceInventory _platformDeviceInventory = new PlatformDeviceInventory();
         private readonly System.Windows.Forms.Timer _fanCurveTimer = new System.Windows.Forms.Timer { Interval = 1000 };
         private readonly System.Windows.Forms.Timer _timer = new System.Windows.Forms.Timer { Interval = 1000 };
         private readonly System.Windows.Forms.Timer _pcieLiveTimer = new System.Windows.Forms.Timer { Interval = 1000 };
@@ -3152,7 +3153,9 @@ namespace GPUControlLab
 
         private void RefreshPcieLive()
         {
-            if (!_pcie.RefreshLinkStates()) return;
+            // NVML/NVAPI can still provide a live value even when Windows temporarily
+            // fails to refresh the PCI property set. Do not discard that native reading.
+            bool windowsRefreshOk = _pcie.RefreshLinkStates();
             ApplyNativeGpuPcieLink();
 
             // No reconstruir la lista: solo actualizar los valores dinámicos.
@@ -3172,6 +3175,9 @@ namespace GPUControlLab
             var gpuDevice = _pcie.FindLikelyDisplayDevice(_name.Text);
             _gpuPcieCurrent.Text = gpuDevice?.CurrentLinkText ?? "--";
             _gpuPcieMax.Text = gpuDevice?.MaxLinkText ?? "--";
+
+            if (!windowsRefreshOk && gpuDevice == null)
+                return;
         }
 
         private string BuildBoardReport()
@@ -3181,7 +3187,7 @@ namespace GPUControlLab
             if (_motherboard.IsOpen) _motherboard.Refresh();
 
             var sb = new StringBuilder();
-            sb.AppendLine("VYRON 1.0.0 - BOARD DIAGNOSTIC REPORT");
+            sb.AppendLine("VYRON 1.0.3 - BOARD DIAGNOSTIC REPORT");
             sb.AppendLine("Generated: " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"));
             sb.AppendLine();
             sb.AppendLine(_boardInfo.StatusText(_pcie, _motherboard));
@@ -3371,6 +3377,7 @@ namespace GPUControlLab
             var deps = new Button { Text = "Dependencies" }; deps.SetBounds(546, 16, 120, 38); deps.Click += delegate { AppendDiag(DependencyManager.Shared.StatusText()); }; p.Controls.Add(deps);
             var save = new Button { Text = "Guardar TXT" }; save.SetBounds(678, 16, 90, 38); save.Click += delegate { SaveLog(); }; p.Controls.Add(save);
             var json = new Button { Text = "HW JSON" }; json.SetBounds(773, 16, 90, 38); json.Click += delegate { SaveHardwareDiagnosticJson(); }; p.Controls.Add(json);
+            var oemInventory = new Button { Text = "OEM/EC dump" }; oemInventory.SetBounds(18, 665, 120, 34); oemInventory.Click += delegate { SavePlatformInventory(); }; p.Controls.Add(oemInventory);
             var update = new Button { Text = "Buscar update" }; update.SetBounds(868, 16, 120, 38); update.Click += async delegate
             {
                 try
@@ -3416,6 +3423,28 @@ namespace GPUControlLab
                 AutoSize = false, Size = new Size(840, 35), Location = new Point(18, 630), ForeColor = SystemColors.GrayText
             });
             return p;
+        }
+
+        private void SavePlatformInventory()
+        {
+            try
+            {
+                using var dialog = new SaveFileDialog
+                {
+                    Filter = "Text report (*.txt)|*.txt|JSON-like text (*.log)|*.log|All files (*.*)|*.*",
+                    FileName = $"VYRON_OEM_EC_USB_{DateTime.Now:yyyyMMdd_HHmmss}.txt",
+                    Title = "Guardar inventario OEM / EC / USB"
+                };
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                File.WriteAllText(dialog.FileName, _platformDeviceInventory.CollectReport(), Encoding.UTF8);
+                MessageBox.Show(this, "Inventario guardado en:\r\n" + dialog.FileName,
+                    "VYRON Diagnostics", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, ex.Message, "Error recopilando inventario OEM / EC",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
         private void OnLoad(object sender, EventArgs e)
