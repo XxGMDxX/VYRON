@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
 using System.Reflection;
@@ -60,13 +61,24 @@ namespace GPUControlLab
             await File.WriteAllBytesAsync(package, bytes).ConfigureAwait(false);
             VerifyDigest(package, update.Digest);
 
-            string updater = Path.Combine(AppContext.BaseDirectory, "VYRON.Updater.exe");
+            // Launch the updater extracted from this package. Older installed
+            // updaters cannot replace their own locked executable and hide errors.
+            string updaterDirectory = Path.Combine(Path.GetTempPath(), "VYRON-updater-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(updaterDirectory);
+            string updater = Path.Combine(updaterDirectory, "VYRON.Updater.exe");
+            using (ZipArchive archive = ZipFile.OpenRead(package))
+            {
+                ZipArchiveEntry entry = archive.GetEntry("VYRON.Updater.exe")
+                    ?? throw new InvalidDataException("El paquete no contiene VYRON.Updater.exe.");
+                entry.ExtractToFile(updater, true);
+            }
             if (!File.Exists(updater)) throw new FileNotFoundException("No se encontró VYRON.Updater.exe.", updater);
             Process.Start(new ProcessStartInfo
             {
                 FileName = updater,
                 Arguments = $"--pid {processId} --package \"{package}\" --target \"{targetDirectory}\" --restart \"{restartPath}\"",
                 UseShellExecute = true,
+                Verb = "runas",
                 WorkingDirectory = AppContext.BaseDirectory
             });
             return package;

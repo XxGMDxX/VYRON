@@ -1,5 +1,9 @@
 # Changelog
 
+## VYRON 1.0.4
+
+- Fixed first-hop updates from older installations by launching the updater extracted from the downloaded package.
+
 ## VYRON 1.0.3
 
 - Fixed updater replacement flow, retry diagnostics and updater log reporting.
