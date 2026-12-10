@@ -25,6 +25,8 @@ Diagnostics provides NVAPI/NVML/AMD backend status and `HW JSON` export. The exp
 
 The Diagnostics tab also includes `OEM/EC dump`. It runs only when pressed, asks for a destination and saves a read-only inventory of ACPI/EC, SMBus, USB, I2C, Dell/OMCI and related Windows PnP/drivers.
 
+Dell systems additionally receive read-only discovery for the common Dell SMM/ACPI bridge (`root\\WMI` classes `BDat` and `BFn`, including `DoBFn` and `PNP0C14` instances) alongside Dell Command | Monitor and legacy OMCI. Unsupported interfaces are reported with their reason; VYRON does not invoke unknown SMM commands during detection.
+
 ## Requirements
 
 - Windows x64

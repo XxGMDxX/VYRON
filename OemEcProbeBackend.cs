@@ -155,6 +155,10 @@ namespace GPUControlLab
             const string ns = @"root\dcim\sysman";
             bool anyCurrent = false;
 
+            // Many older Dell notebooks do not expose DCIM/OMCI sensors. They use
+            // the common Dell SMM bridge published as root\WMI BDat/BFn instead.
+            ProbeDellSmiBridge(report);
+
             anyCurrent |= ProbeDellClass(report, ns, "DCIM_FAN", "Dell Command | Monitor · Fan", 64,
                 new[] { "ElementName", "Name", "DeviceID", "HealthState", "PrimaryStatus", "VariableSpeed", "DesiredSpeed", "OperationalStatus" },
                 "Fan");
@@ -173,6 +177,58 @@ namespace GPUControlLab
 
             report.Notes.Add("root\\dcim\\sysman no expuso las clases térmicas esperadas. Se buscará el namespace Dell OMCI legado para equipos antiguos.");
             ProbeDellLegacy(report);
+        }
+
+        private static void ProbeDellSmiBridge(OemProbeReport report)
+        {
+            const string ns = @"root\WMI";
+            const string dataClass = "BDat";
+            const string functionClass = "BFn";
+
+            try
+            {
+                ManagementScope scope = CreateScope(ns);
+                scope.Connect();
+
+                using var data = new ManagementClass(scope, new ManagementPath(dataClass), null);
+                data.Get();
+                string dataProperties = string.Join(", ", data.Properties.Cast<PropertyData>()
+                    .Select(p => p.Name).OrderBy(n => n, StringComparer.OrdinalIgnoreCase));
+                report.Sources.Add(OemProbeSource.CreateAvailable("Dell SMM bridge data", ns, dataClass, 1));
+                report.RawObservations.Add($"[Dell SMM] {ns}:{dataClass} properties: {dataProperties}");
+
+                using var functions = new ManagementClass(scope, new ManagementPath(functionClass), null);
+                functions.Get();
+                string methods = string.Join(", ", functions.Methods.Cast<MethodData>()
+                    .Select(m => m.Name).OrderBy(n => n, StringComparer.OrdinalIgnoreCase));
+                report.Sources.Add(OemProbeSource.CreateAvailable("Dell SMM bridge functions", ns, functionClass, 1));
+                report.RawObservations.Add($"[Dell SMM] {ns}:{functionClass} methods: {methods}");
+                report.Capabilities.Add("Dell SMM/ACPI bridge detected (BDat/BFn; commands not invoked)");
+
+                if (methods.IndexOf("DoBFn", StringComparison.OrdinalIgnoreCase) >= 0)
+                    report.Capabilities.Add("Dell DoBFn SMI transport detected (read-only inventory)");
+
+                if (TryQuery(ns, functionClass, 16, out List<ManagementBaseObject> rows, out string error))
+                {
+                    foreach (ManagementBaseObject row in rows)
+                    {
+                        string instance = ReadString(row, "InstanceName");
+                        report.RawObservations.Add(FormatSelected(row, "Dell SMM instance", ns, functionClass,
+                            "InstanceName", "Active", "Status", "ID"));
+                        if (instance.IndexOf("PNP0C14", StringComparison.OrdinalIgnoreCase) >= 0)
+                            report.Capabilities.Add("Dell ACPI management interface PNP0C14 detected");
+                    }
+                }
+                else
+                {
+                    report.RawObservations.Add("[Dell SMM] BFn instance query failed: " + error);
+                }
+            }
+            catch (Exception ex)
+            {
+                report.Sources.Add(OemProbeSource.CreateUnavailable("Dell SMM/ACPI bridge", ns, dataClass + "/" + functionClass, BaseMessage(ex)));
+                report.Notes.Add("No se pudo enumerar el puente Dell SMM/ACPI. No se invocaron métodos ni se escribieron registros.");
+            }
         }
 
         private static bool ProbeDellClass(OemProbeReport report, string ns, string className, string label, int maxRows, string[] properties, string defaultKind)

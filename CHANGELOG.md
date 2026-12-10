@@ -3,6 +3,7 @@
 ## VYRON 1.0.4
 
 - Fixed first-hop updates from older installations by launching the updater extracted from the downloaded package.
+- Added broad read-only Dell SMM/ACPI bridge discovery for `BDat`, `BFn`, `DoBFn` and `PNP0C14`, in addition to DCIM and OMCI.
 
 ## VYRON 1.0.3
 
