@@ -1,5 +1,12 @@
 # Changelog
 
+## Próxima versión
+
+- El actualizador muestra las notas de la release antes de descargarla.
+- Se añadió la pestaña Acerca de con versión instalada, runtime, sistema operativo, arquitecturas y ruta de instalación.
+- Se corrigió la metadata del instalador para usar la versión real del producto.
+- Se mantiene el criterio de no inventar temperaturas Intel cuando el driver o el backend no exponen un sensor verificable.
+
 ## VYRON 1.0.6
 
 - Added visible download progress and staged update logging.

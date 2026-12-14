@@ -616,6 +616,7 @@ namespace GPUControlLab
             tabs.TabPages.Add(BuildFansTab());
             tabs.TabPages.Add(BuildMotherboardTab());
             tabs.TabPages.Add(BuildDiagnosticsTab());
+            tabs.TabPages.Add(BuildAboutTab());
 
             foreach (TabPage page in tabs.TabPages)
             {
@@ -624,6 +625,71 @@ namespace GPUControlLab
 
             Controls.Add(tabs);
             Controls.Add(top);
+        }
+
+        private TabPage BuildAboutTab()
+        {
+            var page = new TabPage("Acerca de")
+            {
+                AutoScroll = true,
+                Padding = new Padding(18)
+            };
+            var about = new TextBox
+            {
+                Multiline = true,
+                ReadOnly = true,
+                ScrollBars = ScrollBars.Vertical,
+                Dock = DockStyle.Fill,
+                BorderStyle = BorderStyle.None,
+                BackColor = SystemColors.Control,
+                Font = new Font("Segoe UI", 10F),
+                Text = BuildAboutText()
+            };
+            page.Controls.Add(about);
+            return page;
+        }
+
+        private static string BuildAboutText()
+        {
+            System.Reflection.Assembly assembly = typeof(MainForm).Assembly;
+            Version version = assembly.GetName().Version;
+            FileVersionInfo fileVersion = FileVersionInfo.GetVersionInfo(assembly.Location);
+            return string.Join(Environment.NewLine, new[]
+            {
+                "VYRON",
+                "GPU and hardware telemetry control for Windows",
+                "",
+                "Version installed: " + (version?.ToString() ?? "N/A"),
+                "File version: " + (fileVersion.FileVersion ?? "N/A"),
+                "Product: " + (fileVersion.ProductName ?? "VYRON"),
+                "",
+                "Runtime: " + RuntimeInformation.FrameworkDescription,
+                "Operating system: " + RuntimeInformation.OSDescription,
+                "Process architecture: " + RuntimeInformation.ProcessArchitecture,
+                "System architecture: " + RuntimeInformation.OSArchitecture,
+                "Install directory: " + AppContext.BaseDirectory,
+                "",
+                "Updates: GitHub Releases with SHA-256 verification.",
+                "Sensors: only real values exposed by the installed hardware and drivers are shown.",
+                "Fan control: only verified backends with automatic-mode restoration are enabled."
+            });
+        }
+
+        private static string FormatUpdateDetails(UpdateInfo info)
+        {
+            string title = string.IsNullOrWhiteSpace(info.ReleaseName) ? "VYRON " + info.Version : info.ReleaseName;
+            string notes = string.IsNullOrWhiteSpace(info.ReleaseNotes)
+                ? "This release has no changelog notes."
+                : info.ReleaseNotes.Trim();
+            if (notes.Length > 6000)
+                notes = notes.Substring(0, 6000).TrimEnd() + Environment.NewLine + "...";
+
+            string published = string.IsNullOrWhiteSpace(info.PublishedAt)
+                ? ""
+                : Environment.NewLine + "Published: " + info.PublishedAt;
+            return title + " (" + info.Version + ")" + published + Environment.NewLine + Environment.NewLine +
+                "Included changes:" + Environment.NewLine + notes + Environment.NewLine + Environment.NewLine +
+                "Download and install this update?";
         }
 
         private TabPage BuildCardTab()
@@ -3336,6 +3402,10 @@ namespace GPUControlLab
                         "Actualización disponible", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes)
                         return;
 
+                    if (MessageBox.Show(this, FormatUpdateDetails(info), "Cambios de la actualizaciÃ³n",
+                        MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK)
+                        return;
+
                     await DownloadAndLaunchUpdateAsync(info);
                     Close();
                 }
@@ -3495,6 +3565,10 @@ namespace GPUControlLab
                 if (MessageBox.Show(this, "Hay una actualización de VYRON disponible: " + info.Version +
                     ". ¿Quieres descargarla ahora?", "Actualización disponible", MessageBoxButtons.YesNo,
                     MessageBoxIcon.Information) != DialogResult.Yes)
+                    return;
+
+                if (MessageBox.Show(this, FormatUpdateDetails(info), "Cambios de la actualizaciÃ³n",
+                    MessageBoxButtons.OKCancel, MessageBoxIcon.Information) != DialogResult.OK)
                     return;
 
                 await DownloadAndLaunchUpdateAsync(info);
@@ -4318,7 +4392,7 @@ namespace GPUControlLab
                 },
                 gpu = new { name = _name.Text, driver = _driver.Text, vbios = _vbios.Text, fan = _fan.Text, fanPwm = _fanPwm.Text },
                 nvidiaLegacy = NvidiaLegacyDiagnostics.Analyze(_name.Text, _driver.Text),
-                backends = new { nvml = _nvml.Capabilities(), nvapi = _nvapi.RawSnapshot(_gpuIndex), amdAdl = _amdAdl.StatusText(), amdAdlx = _amdAdlx.StatusText() }
+                backends = new { nvml = _nvml.Capabilities(), nvapi = _nvapi.RawSnapshot(_gpuIndex), amdAdl = _amdAdl.StatusText(), amdAdlx = _amdAdlx.StatusText(), intelIgcl = _intelIgcl.StatusText(), intelLevelZero = _intelLevelZero.StatusText(), dxCore = _dxCore.StatusText() }
             };
             File.WriteAllText(dlg.FileName, JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true, IncludeFields = true }), Encoding.UTF8);
         }
