@@ -21,7 +21,7 @@ WizardStyle=modern
 SetupIconFile=..\VYRON.ico
 
 [Files]
-Source: "..\publish\Package\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+Source: "..\bin\Release\VYRONPackage\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Icons]
 Name: "{group}\VYRON"; Filename: "{app}\VYRON.exe"; IconFilename: "{app}\VYRON.ico"
@@ -32,3 +32,22 @@ Name: "desktopicon"; Description: "Crear acceso directo en el escritorio"; Group
 
 [Run]
 Filename: "{app}\VYRON.exe"; Description: "Iniciar VYRON"; Flags: nowait postinstall skipifsilent
+
+[Code]
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  ResultCode: Integer;
+  Started: Boolean;
+begin
+  if CurStep = ssPostInstall then begin
+    WizardForm.StatusLabel.Caption := 'Instalando PawnIO (necesario para sensores y control de placa base)...';
+    Started := Exec(ExpandConstant('{app}\PawnIO_setup.exe'), '-install -silent',
+      ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
+    if not Started then
+      MsgBox('No se pudo iniciar la instalación obligatoria de PawnIO. Vyron no se instalará.', mbCriticalError, MB_OK)
+    else if (ResultCode <> 0) and (ResultCode <> 3010) then
+      MsgBox('PawnIO no pudo instalarse (código ' + IntToStr(ResultCode) + '). Vyron no se instalará.', mbCriticalError, MB_OK);
+    if (not Started) or ((ResultCode <> 0) and (ResultCode <> 3010)) then
+      Abort;
+  end;
+end;

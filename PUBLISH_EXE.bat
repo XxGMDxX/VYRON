@@ -57,6 +57,10 @@ copy /Y Vyron_02_Cristal.png bin\Release\VYRONPackage\Vyron_02_Cristal.png >nul
 copy /Y VYRON.ico bin\Release\VYRONPackage\VYRON.ico >nul
 xcopy /E /I /Y Sandbox\Recipes bin\Release\VYRONPackage\Sandbox\Recipes >nul
 
+echo Downloading and verifying PawnIO for the Windows installer...
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$u='https://github.com/namazso/PawnIO.Setup/releases/download/2.2.0/PawnIO_setup.exe'; $p='bin\Release\VYRONPackage\PawnIO_setup.exe'; Invoke-WebRequest -Uri $u -OutFile $p -UseBasicParsing; $h=(Get-FileHash -Algorithm SHA256 $p).Hash; if($h -ne '1F519A22E47187F70A1379A48CA604981C4FCF694F4E65B734AAA74A9FBA3032'){Remove-Item -LiteralPath $p -Force; throw 'PawnIO SHA-256 mismatch'}"
+if errorlevel 1 goto :error
+
 if exist bin\Release\VYRONPackage\CpuSpecsCatalog.json goto stale_catalog
 powershell -NoProfile -ExecutionPolicy Bypass -Command "Compress-Archive -Path 'bin\Release\VYRONPackage\*' -DestinationPath 'bin\Release\VYRON-win-x64.zip' -CompressionLevel Optimal -Force"
 if errorlevel 1 goto :error
