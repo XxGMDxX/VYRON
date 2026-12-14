@@ -1,5 +1,11 @@
 # Changelog
 
+## VYRON 1.0.15
+
+- Reduced GPU/CPU tab flicker during live refresh.
+- Preserved user-adjusted Propiedad/Valor column separation.
+- Enabled double buffering for detail lists.
+
 ## VYRON 1.0.14
 
 - Added recovery for legacy updater arguments that merge `--restart` into an installation path containing spaces.

@@ -238,6 +238,7 @@ namespace GPUControlLab
             new System.Collections.Generic.Dictionary<string, FanCardUi>();
         private readonly System.Collections.Generic.Dictionary<string, TelemetryCardUi> _telemetryCardUi =
             new System.Collections.Generic.Dictionary<string, TelemetryCardUi>();
+        private readonly HashSet<ListView> _userSizedDetailLists = new HashSet<ListView>();
         private string _telemetrySignature = "";
 
         public MainForm()
@@ -868,7 +869,7 @@ namespace GPUControlLab
             return section;
         }
 
-        private static Panel BuildDetailsSection(string title, ListView details)
+        private Panel BuildDetailsSection(string title, ListView details)
         {
             var section = CreateSection(450);
             var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
@@ -977,7 +978,7 @@ namespace GPUControlLab
             return p;
         }
 
-        private static void ConfigureDetailsList(ListView list, int valueWidth)
+        private void ConfigureDetailsList(ListView list, int valueWidth)
         {
             list.View = View.Details;
             list.FullRowSelect = true;
@@ -988,13 +989,17 @@ namespace GPUControlLab
             list.Columns.Add("Propiedad", valueWidth > 0 ? 160 : 160);
             list.Columns.Add("Valor", valueWidth > 0 ? valueWidth : 220);
             list.BackColor = SystemColors.Window;
+            typeof(Control).GetProperty("DoubleBuffered", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                ?.SetValue(list, true, null);
             list.Resize += delegate { AdjustDetailsColumns(list); };
             AdjustDetailsColumns(list);
+            list.ColumnWidthChanging += delegate { _userSizedDetailLists.Add(list); };
         }
 
-        private static void AdjustDetailsColumns(ListView list)
+        private void AdjustDetailsColumns(ListView list)
         {
             if (list.Columns.Count < 2 || list.ClientSize.Width <= 0) return;
+            if (_userSizedDetailLists.Contains(list)) return;
             int propertyWidth = Math.Min(190, Math.Max(120, list.ClientSize.Width / 2));
             list.Columns[0].Width = propertyWidth;
             list.Columns[1].Width = Math.Max(120, list.ClientSize.Width - propertyWidth - 4);
