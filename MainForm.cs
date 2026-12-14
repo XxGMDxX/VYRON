@@ -653,15 +653,18 @@ namespace GPUControlLab
         {
             System.Reflection.Assembly assembly = typeof(MainForm).Assembly;
             Version version = assembly.GetName().Version;
-            FileVersionInfo fileVersion = FileVersionInfo.GetVersionInfo(assembly.Location);
+            string informationalVersion = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(assembly)?.InformationalVersion;
+            string fileVersion = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyFileVersionAttribute>(assembly)?.Version;
+            string productName = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyProductAttribute>(assembly)?.Product;
             return string.Join(Environment.NewLine, new[]
             {
                 "VYRON",
                 "GPU and hardware telemetry control for Windows",
                 "",
                 "Version installed: " + (version?.ToString() ?? "N/A"),
-                "File version: " + (fileVersion.FileVersion ?? "N/A"),
-                "Product: " + (fileVersion.ProductName ?? "VYRON"),
+                "Informational version: " + (informationalVersion ?? "N/A"),
+                "File version: " + (fileVersion ?? "N/A"),
+                "Product: " + (productName ?? "VYRON"),
                 "",
                 "Runtime: " + RuntimeInformation.FrameworkDescription,
                 "Operating system: " + RuntimeInformation.OSDescription,
