@@ -1,5 +1,9 @@
 # Changelog
 
+## VYRON 1.0.14
+
+- Added recovery for legacy updater arguments that merge `--restart` into an installation path containing spaces.
+
 ## VYRON 1.0.13
 
 - Fixed elevated updater argument quoting for installation paths containing spaces.
