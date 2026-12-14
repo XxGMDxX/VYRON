@@ -1,5 +1,9 @@
 # Changelog
 
+## VYRON 1.0.12
+
+- Fixed startup crash in the About section for single-file published builds where `Assembly.Location` is empty.
+
 ## VYRON 1.0.11
 
 
