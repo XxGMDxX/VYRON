@@ -31,5 +31,12 @@ namespace GPUControlLab.Tests
         {
             Assert.Equal(expected, UpdateService.IsAllowedDownloadUri(uri));
         }
+
+        [Fact]
+        public void WindowsArgumentQuotingPreservesPathsWithSpaces()
+        {
+            Assert.Equal("\"C:\\Program Files\\VYRON\"", UpdateService.QuoteWindowsArgument("C:\\Program Files\\VYRON"));
+            Assert.Equal("\"--restart\"", UpdateService.QuoteWindowsArgument("--restart"));
+        }
     }
 }

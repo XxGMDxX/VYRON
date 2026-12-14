@@ -76,7 +76,8 @@ namespace GPUControlLab
                 !IsValidSha256Digest(update.Digest, out _))
                 throw new InvalidOperationException("No hay un paquete de actualización disponible.");
 
-            string targetFull = Path.GetFullPath(targetDirectory ?? "");
+            string targetFull = Path.GetFullPath(targetDirectory ?? "").TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (targetFull.Length == 2 && targetFull[1] == ':') targetFull += Path.DirectorySeparatorChar;
             string restartFull = Path.GetFullPath(restartPath ?? "");
             if (!Directory.Exists(targetFull))
                 throw new DirectoryNotFoundException("La carpeta de instalaciÃ³n no existe: " + targetFull);
@@ -133,16 +134,14 @@ namespace GPUControlLab
                 Verb = "runas",
                 WorkingDirectory = AppContext.BaseDirectory
             };
-            startInfo.ArgumentList.Add("--pid");
-            startInfo.ArgumentList.Add(processId.ToString(CultureInfo.InvariantCulture));
-            startInfo.ArgumentList.Add("--package");
-            startInfo.ArgumentList.Add(package);
-            startInfo.ArgumentList.Add("--target");
-            startInfo.ArgumentList.Add(targetFull);
-            startInfo.ArgumentList.Add("--restart");
-            startInfo.ArgumentList.Add(restartFull);
-            startInfo.ArgumentList.Add("--expected-version");
-            startInfo.ArgumentList.Add(update.Version);
+            startInfo.Arguments = string.Join(" ", new[]
+            {
+                "--pid", processId.ToString(CultureInfo.InvariantCulture),
+                "--package", package,
+                "--target", targetFull,
+                "--restart", restartFull,
+                "--expected-version", update.Version
+            }.Select(QuoteWindowsArgument));
             Process.Start(startInfo);
             Log("Temporary updater launched: " + updater);
             return package;
@@ -177,6 +176,11 @@ namespace GPUControlLab
                    uri.Scheme == Uri.UriSchemeHttps &&
                    string.Equals(uri.Host, "github.com", StringComparison.OrdinalIgnoreCase) &&
                    string.IsNullOrWhiteSpace(uri.UserInfo);
+        }
+
+        internal static string QuoteWindowsArgument(string value)
+        {
+            return "\"" + (value ?? "").Replace("\"", "\\\"") + "\"";
         }
 
         private static HttpClient CreateClient()
