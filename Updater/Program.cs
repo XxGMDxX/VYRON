@@ -18,6 +18,7 @@ internal static class Program
             string restart = Value(args, "--restart");
             string expectedVersion = Value(args, "--expected-version");
             int pid = int.Parse(Value(args, "--pid"));
+            RecoverLegacyArguments(ref target, ref restart);
             Log("Arguments package=" + package + "; target=" + target + "; restart=" + restart);
             if (!File.Exists(package) || !Directory.Exists(target))
                 throw new FileNotFoundException("Update package or installation directory not found.");
@@ -142,5 +143,20 @@ internal static class Program
     {
         int index = Array.IndexOf(args, name);
         return index >= 0 && index + 1 < args.Length ? args[index + 1] : "";
+    }
+
+    private static void RecoverLegacyArguments(ref string target, ref string restart)
+    {
+        const string restartMarker = "\" --restart ";
+        int marker = target.IndexOf(restartMarker, StringComparison.OrdinalIgnoreCase);
+        if (marker >= 0)
+            target = target.Substring(0, marker).Trim().Trim('"');
+        else
+            target = target.Trim().Trim('"');
+
+        // Older elevated launchers could merge --restart into --target. The
+        // updater can safely restore the canonical executable inside target.
+        if (string.IsNullOrWhiteSpace(restart) && Directory.Exists(target))
+            restart = Path.Combine(target, "VYRON.exe");
     }
 }
