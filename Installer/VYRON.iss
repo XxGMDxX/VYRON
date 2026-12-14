@@ -45,9 +45,9 @@ begin
       ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, ResultCode);
     if not Started then
       MsgBox('No se pudo iniciar la instalación obligatoria de PawnIO. Vyron no se instalará.', mbCriticalError, MB_OK)
-    else if (ResultCode <> 0) and (ResultCode <> 3010) then
+    else if (ResultCode <> 0) and (ResultCode <> 183) and (ResultCode <> 3010) then
       MsgBox('PawnIO no pudo instalarse (código ' + IntToStr(ResultCode) + '). Vyron no se instalará.', mbCriticalError, MB_OK);
-    if (not Started) or ((ResultCode <> 0) and (ResultCode <> 3010)) then
+    if (not Started) or ((ResultCode <> 0) and (ResultCode <> 183) and (ResultCode <> 3010)) then
       Abort;
   end;
 end;
