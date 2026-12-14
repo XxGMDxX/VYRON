@@ -73,7 +73,7 @@ jobs:
       - name: Upload VYRON artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VYRON-${{ github.ref_name }}
+          name: VYRON-build-${{ github.run_id }}
           path: |
             publish/VYRON-win-x64.zip
             publish/Installer/VYRON-*-Setup.exe
