@@ -59,6 +59,11 @@ namespace GPUControlLab.Backends
 
         public bool SetManual(UnifiedFanManager.FanEndpoint endpoint, int percent, out string message)
         {
+            if (!_nvml.IsAvailable || _device == IntPtr.Zero || !_nvml.CanWriteFanSpeed)
+            {
+                message = "Unsupported: NVML fan-write capability or device is unavailable.";
+                return false;
+            }
             int status = _nvml.SetFanSpeed(_device, _fanIndex, (uint)Math.Clamp(percent, 0, 100));
             message = _nvml.Describe(status);
             return status == NvmlNative.Success;
@@ -66,6 +71,11 @@ namespace GPUControlLab.Backends
 
         public bool SetAuto(UnifiedFanManager.FanEndpoint endpoint, out string message)
         {
+            if (!_nvml.IsAvailable || _device == IntPtr.Zero || !_nvml.CanRestoreFanDefault)
+            {
+                message = "Unsupported: NVML fan-restore capability or device is unavailable.";
+                return false;
+            }
             int status = _nvml.RestoreFan(_device, _fanIndex);
             message = _nvml.Describe(status);
             return status == NvmlNative.Success;
@@ -96,12 +106,22 @@ namespace GPUControlLab.Backends
 
         public bool SetManual(UnifiedFanManager.FanEndpoint endpoint, int percent, out string message)
         {
+            if (!_nvapi.IsAvailable || !_nvapi.CanWriteFanControl)
+            {
+                message = "Unsupported: NVAPI fan-write capability is unavailable.";
+                return false;
+            }
             int status = _nvapi.SetFan(_gpuIndex, false, (uint)Math.Clamp(percent, 0, 100), out message);
             return status == NvapiDirect.Ok;
         }
 
         public bool SetAuto(UnifiedFanManager.FanEndpoint endpoint, out string message)
         {
+            if (!_nvapi.IsAvailable || !_nvapi.CanWriteFanControl)
+            {
+                message = "Unsupported: NVAPI fan-restore capability is unavailable.";
+                return false;
+            }
             int status = _nvapi.SetFan(_gpuIndex, true, 0, out message);
             return status == NvapiDirect.Ok;
         }
@@ -160,12 +180,22 @@ namespace GPUControlLab.Backends
 
         public bool SetManual(UnifiedFanManager.FanEndpoint endpoint, int percent, out string message)
         {
+            if (!_nvapi.IsAvailable || !_nvapi.CanWriteFanControl)
+            {
+                message = "Unsupported: NVAPI legacy fan-write capability is unavailable.";
+                return false;
+            }
             int status = _nvapi.SetFan(_gpuIndex, false, (uint)Math.Clamp(percent, 0, 100), out message);
             return status == NvapiDirect.Ok;
         }
 
         public bool SetAuto(UnifiedFanManager.FanEndpoint endpoint, out string message)
         {
+            if (!_nvapi.IsAvailable || !_nvapi.CanWriteFanControl)
+            {
+                message = "Unsupported: NVAPI legacy fan-restore capability is unavailable.";
+                return false;
+            }
             int status = _nvapi.SetFan(_gpuIndex, true, 0, out message);
             return status == NvapiDirect.Ok;
         }
@@ -235,6 +265,25 @@ namespace GPUControlLab.Backends
         {
             return _adl.RestoreFanDefault(_adapter, out message);
         }
+    }
+
+    internal sealed class IntelIgclFanEndpointDriver : UnifiedFanManager.IFanEndpointDriver
+    {
+        private readonly IntelIgclNative _igcl;
+        private readonly IntelIgclNative.Adapter _adapter;
+        private readonly IntelIgclNative.Fan _fan;
+        public string BackendName => "Intel IGCL";
+        public IntelIgclFanEndpointDriver(IntelIgclNative igcl, IntelIgclNative.Adapter adapter, IntelIgclNative.Fan fan)
+        { _igcl = igcl; _adapter = adapter; _fan = fan; }
+        public void Refresh(UnifiedFanManager.FanEndpoint endpoint)
+        {
+            if (_igcl.TryGetTelemetry(_adapter, out var telemetry, out _) && _fan.Index >= 0 && _fan.Index < telemetry.FanRpm.Count && telemetry.FanRpm[_fan.Index] >= 0)
+                endpoint.Rpm = (float)telemetry.FanRpm[_fan.Index];
+        }
+        public bool SetManual(UnifiedFanManager.FanEndpoint endpoint, int percent, out string message)
+            => _igcl.TrySetFanPercent(_adapter, _fan, Math.Clamp(percent, 0, 100), out message);
+        public bool SetAuto(UnifiedFanManager.FanEndpoint endpoint, out string message)
+            => _igcl.TrySetFanDefault(_adapter, _fan, out message);
     }
 
     internal sealed class FintekNativeFanEndpointDriver : UnifiedFanManager.IFanEndpointDriver

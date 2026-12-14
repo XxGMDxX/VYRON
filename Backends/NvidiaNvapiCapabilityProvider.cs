@@ -36,7 +36,7 @@ namespace GPUControlLab.Backends
                     Kind = HardwareDeviceKind.Gpu,
                     Vendor = HardwareVendor.Nvidia,
                     Name = name,
-                    Capabilities = HardwareCapability.Identity | HardwareCapability.FanCurve
+                    Capabilities = HardwareCapability.Identity
                 };
 
                 if (_nvapi.TryGetFanState(index, out NvapiDirect.FanState state, out _))
@@ -45,7 +45,7 @@ namespace GPUControlLab.Backends
                         info.Capabilities |= HardwareCapability.FanRpmRead;
                     info.Capabilities |= HardwareCapability.FanPwmRead;
                     if (_nvapi.CanWriteFanControl)
-                        info.Capabilities |= HardwareCapability.FanPwmWrite | HardwareCapability.FanAutoRestore;
+                        info.Capabilities |= HardwareCapability.FanPwmWrite | HardwareCapability.FanAutoRestore | HardwareCapability.FanCurve;
                 }
                 else if (_nvapi.CanReadLegacyTach)
                 {

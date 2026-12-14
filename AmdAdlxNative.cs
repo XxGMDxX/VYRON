@@ -169,6 +169,7 @@ namespace GPUControlLab
                 {
                     LastError = "ADLXInitialize/ADLXTerminate export not found.";
                     message = LastError;
+                    Dispose();
                     return false;
                 }
 
@@ -237,6 +238,7 @@ namespace GPUControlLab
                     LastError = "ADLX initialization failed: " + DescribeResult(LastResult) +
                                 $". Runtime={Version}, requested=0x{_requestedVersion:X16}, SDK binding=1.5.0.124.";
                     message = LastError;
+                    Dispose();
                     return false;
                 }
 

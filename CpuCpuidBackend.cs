@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics.X86;
 
@@ -21,13 +22,15 @@ namespace GPUControlLab
         public string CacheL3 = "N/A";
         public string SupportedLeaves = "N/A";
         public string Virtualization = "N/A";
+        public string HybridFlag = "N/A";
+        public string CoreType = "N/A";
         public string HybridCores = "N/A";
         public string Error = "";
     }
 
     internal static class CpuCpuidBackend
     {
-        private readonly struct CpuRegisters
+        internal readonly struct CpuRegisters
         {
             public readonly uint Eax;
             public readonly uint Ebx;
@@ -45,24 +48,31 @@ namespace GPUControlLab
 
         public static CpuCpuidSnapshot Read()
         {
-            var result = new CpuCpuidSnapshot();
             if (!X86Base.IsSupported)
-            {
-                result.Error = "CPUID intrinsics are not supported by this process.";
-                return result;
-            }
+                return new CpuCpuidSnapshot { Error = "CPUID intrinsics are not supported by this process." };
 
+            return ReadCore(CpuId);
+        }
+
+        internal static CpuCpuidSnapshot ReadForTest(Func<int, int, CpuRegisters> reader)
+        {
+            return ReadCore(reader ?? throw new ArgumentNullException(nameof(reader)));
+        }
+
+        private static CpuCpuidSnapshot ReadCore(Func<int, int, CpuRegisters> reader)
+        {
+            var result = new CpuCpuidSnapshot();
             try
             {
-                uint maxStandard = Eax(0, 0);
-                uint maxExtended = Eax(unchecked((int)0x80000000), 0);
-                result.Vendor = ReadVendor();
+                uint maxStandard = U(reader(0, 0), 0);
+                uint maxExtended = U(reader(unchecked((int)0x80000000), 0), 0);
+                result.Vendor = ReadVendor(reader);
                 result.SupportedLeaves = "0x00000000..0x" + maxStandard.ToString("X8") +
                     "; extended 0x80000000..0x" + maxExtended.ToString("X8");
 
                 if (maxStandard >= 1)
                 {
-                    CpuRegisters leaf1 = CpuId(1, 0);
+                    CpuRegisters leaf1 = reader(1, 0);
                     uint eax = U(leaf1, 0);
                     uint ecx = U(leaf1, 2);
                     uint family = (eax >> 8) & 0xF;
@@ -79,34 +89,45 @@ namespace GPUControlLab
                     result.Virtualization = vmx ? "Intel VT-x" : "Not reported by CPUID";
                 }
 
+                bool hybridFlag = false;
+                if (maxStandard >= 7)
+                {
+                    hybridFlag = (U(reader(7, 0), 3) & (1u << 15)) != 0;
+                    result.HybridFlag = hybridFlag ? "Reported by CPUID.07H:EDX[15]" : "Not reported by CPUID";
+                }
+
                 if (maxExtended >= 0x80000001)
                 {
-                    uint ecx = U(CpuId(unchecked((int)0x80000001), 0), 2);
+                    uint ecx = U(reader(unchecked((int)0x80000001), 0), 2);
                     if ((ecx & (1u << 2)) != 0)
                         result.Virtualization = "AMD-V";
                 }
 
                 if (maxExtended >= 0x80000004)
-                    result.Name = ReadBrandString();
+                    result.Name = ReadBrandString(reader);
 
                 if (maxStandard >= 0x16)
                 {
-                    CpuRegisters leaf16 = CpuId(0x16, 0);
+                    CpuRegisters leaf16 = reader(0x16, 0);
                     result.BaseFrequency = Mhz(U(leaf16, 0));
                     result.MaxCpuidFrequency = Mhz(U(leaf16, 1));
                 }
 
                 if (maxStandard >= 0x1A)
                 {
-                    uint coreType = U(CpuId(0x1A, 0), 0) >> 24;
+                    uint coreType = U(reader(0x1A, 0), 0) >> 24;
+                    result.CoreType = "CPUID.1A core type: 0x" + coreType.ToString("X2") +
+                                      (coreType == 0 ? " (no non-zero type reported)" : " (raw value; vendor semantics not relabeled)");
                     if (coreType != 0)
-                        result.HybridCores = ReadCpuSetCoreTypes();
+                        result.HybridCores = ReadCpuSetCoreTypes(hybridFlag);
                 }
+                else if (hybridFlag)
+                    result.HybridCores = "Hybrid flag reported; core-type leaf unavailable";
 
                 if (maxStandard >= 4 && result.Vendor.IndexOf("GenuineIntel", StringComparison.OrdinalIgnoreCase) >= 0)
-                    ReadDeterministicCaches(result, 4);
+                    ReadDeterministicCaches(result, 4, reader);
                 else if (maxExtended >= 0x8000001D)
-                    ReadDeterministicCaches(result, unchecked((int)0x8000001D));
+                    ReadDeterministicCaches(result, unchecked((int)0x8000001D), reader);
             }
             catch (Exception ex)
             {
@@ -116,12 +137,12 @@ namespace GPUControlLab
             return result;
         }
 
-        private static void ReadDeterministicCaches(CpuCpuidSnapshot result, int leaf)
+        private static void ReadDeterministicCaches(CpuCpuidSnapshot result, int leaf, Func<int, int, CpuRegisters> reader)
         {
             var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (int subLeaf = 0; subLeaf < 32; subLeaf++)
             {
-                CpuRegisters data = CpuId(leaf, subLeaf);
+                CpuRegisters data = reader(leaf, subLeaf);
                 uint eax = U(data, 0);
                 uint type = eax & 0x1F;
                 if (type == 0) break;
@@ -145,19 +166,19 @@ namespace GPUControlLab
             }
         }
 
-        private static string ReadVendor()
+        private static string ReadVendor(Func<int, int, CpuRegisters> reader)
         {
-            CpuRegisters leaf = CpuId(0, 0);
+            CpuRegisters leaf = reader(0, 0);
             uint ebx = U(leaf, 1), edx = U(leaf, 3), ecx = U(leaf, 2);
             return Bytes(ebx) + Bytes(edx) + Bytes(ecx);
         }
 
-        private static string ReadBrandString()
+        private static string ReadBrandString(Func<int, int, CpuRegisters> reader)
         {
             var chars = new List<byte>(48);
             for (int leaf = unchecked((int)0x80000002); leaf <= unchecked((int)0x80000004); leaf++)
             {
-                CpuRegisters data = CpuId(leaf, 0);
+                CpuRegisters data = reader(leaf, 0);
                 for (int register = 0; register < 4; register++)
                 {
                     uint value = U(data, register);
@@ -178,7 +199,6 @@ namespace GPUControlLab
                 unchecked((uint)value.Eax), unchecked((uint)value.Ebx),
                 unchecked((uint)value.Ecx), unchecked((uint)value.Edx));
         }
-        private static uint Eax(int leaf, int subLeaf) => U(CpuId(leaf, subLeaf), 0);
         private static uint U(CpuRegisters value, int index) => index switch
         {
             0 => value.Eax,
@@ -189,35 +209,26 @@ namespace GPUControlLab
         };
         private static string Bytes(uint value) => new string(new[] { (char)(value & 0xFF), (char)((value >> 8) & 0xFF), (char)((value >> 16) & 0xFF), (char)((value >> 24) & 0xFF) });
 
-        private static string ReadCpuSetCoreTypes()
+        private static string ReadCpuSetCoreTypes(bool hybridFlag)
         {
-            if (!OperatingSystem.IsWindows()) return "Hybrid CPUID exposed; Windows CPU sets unavailable";
+            string prefix = hybridFlag ? "Hybrid CPUID flag reported; " : "CPUID core-type leaf exposed; ";
+            if (!OperatingSystem.IsWindows()) return prefix + "Windows CPU sets unavailable";
             if (GetSystemCpuSetInformation(IntPtr.Zero, 0, out uint required, IntPtr.Zero, 0) || required == 0)
-                return "Hybrid CPUID exposed; CPU set size unavailable";
+                return prefix + "CPU set size unavailable";
+            if (required > int.MaxValue)
+                return prefix + "CPU set data is too large";
 
             IntPtr buffer = Marshal.AllocHGlobal((int)required);
             try
             {
                 if (!GetSystemCpuSetInformation(buffer, required, out uint returned, IntPtr.Zero, 0))
-                    return "Hybrid CPUID exposed; CPU set query failed (" + Marshal.GetLastWin32Error() + ")";
+                    return prefix + "CPU set query failed (" + Marshal.GetLastWin32Error() + ")";
+                if (returned > required || returned > int.MaxValue)
+                    return prefix + "CPU set returned an invalid size";
 
-                int pCores = 0, eCores = 0;
-                for (uint offset = 0; offset + 8 <= returned;)
-                {
-                    IntPtr current = IntPtr.Add(buffer, (int)offset);
-                    uint size = unchecked((uint)Marshal.ReadInt32(current, 0));
-                    uint type = unchecked((uint)Marshal.ReadInt32(current, 4));
-                    if (size < 8 || offset + size > returned) break;
-                    if (type == 0 && size >= 20)
-                    {
-                        byte efficiencyClass = Marshal.ReadByte(current, 18);
-                        if (efficiencyClass == 0) pCores++; else eCores++;
-                    }
-                    offset += size;
-                }
-
-                return pCores > 0 && eCores > 0 ? $"P={pCores}, E={eCores} (Windows CPU sets)" :
-                    "Hybrid CPUID exposed; P/E counts unavailable";
+                byte[] bytes = new byte[(int)returned];
+                Marshal.Copy(buffer, bytes, 0, (int)returned);
+                return prefix + CpuSetRecordParser.DescribeEfficiencyClasses(bytes);
             }
             finally { Marshal.FreeHGlobal(buffer); }
         }
@@ -229,5 +240,34 @@ namespace GPUControlLab
             out uint returnedLength,
             IntPtr process,
             uint flags);
+    }
+
+    internal static class CpuSetRecordParser
+    {
+        public static string DescribeEfficiencyClasses(byte[] buffer)
+        {
+            if (buffer == null) return "Hybrid CPUID exposed; CPU set data unavailable";
+
+            var counts = new Dictionary<byte, int>();
+            int offset = 0;
+            while (offset + 8 <= buffer.Length)
+            {
+                uint size = BitConverter.ToUInt32(buffer, offset);
+                uint type = BitConverter.ToUInt32(buffer, offset + 4);
+                if (size < 8 || size > buffer.Length - offset) break;
+                if (type == 0 && size >= 20)
+                {
+                    byte efficiencyClass = buffer[offset + 18];
+                    counts[efficiencyClass] = counts.TryGetValue(efficiencyClass, out int count) ? count + 1 : 1;
+                }
+                offset += checked((int)size);
+            }
+
+            if (counts.Count == 0)
+                return "Hybrid CPUID exposed; efficiency classes unavailable";
+
+            return "Efficiency classes: " + string.Join(", ", counts.OrderBy(pair => pair.Key)
+                .Select(pair => pair.Key + "=" + pair.Value)) + " (Windows CPU sets)";
+        }
     }
 }

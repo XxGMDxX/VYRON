@@ -61,6 +61,7 @@ namespace GPUControlLab
             public int ManualPercent = 50;
             public List<CurvePoint> Curve = DefaultCurve();
             public string TemperatureSource = "gpu:selected";
+            public bool ManualSupported;
             public bool CurveSupported;
             public string CurveSupportReason = "No verificado";
             public int? LastCommandPercent;
@@ -93,6 +94,31 @@ namespace GPUControlLab
         }
 
         public readonly List<FanEndpoint> Fans = new List<FanEndpoint>();
+
+        public int RestoreAllToAuto()
+        {
+            int restored = 0;
+            foreach (FanEndpoint fan in Fans)
+            {
+                if (fan == null || fan.Driver == null || !fan.LastCommandPercent.HasValue)
+                    continue;
+
+                try
+                {
+                    if (fan.Driver.SetAuto(fan, out _))
+                    {
+                        fan.Mode = FanMode.Auto;
+                        fan.LastCommandPercent = null;
+                        restored++;
+                    }
+                }
+                catch
+                {
+                    // Continue restoring the remaining endpoints during shutdown.
+                }
+            }
+            return restored;
+        }
 
         public static int EvaluateCurve(IReadOnlyList<CurvePoint> points, float temperature)
         {

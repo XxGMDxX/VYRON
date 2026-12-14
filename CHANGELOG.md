@@ -4,6 +4,7 @@
 
 - Added visible download progress and staged update logging.
 - Accepted Dell ACPI management interface variants such as `PNP0C14\\0` and `PNP0C14\\OPT1`.
+- Removed the commercial CPU specification catalog; CPU identity now reports only values obtained from WMI, Windows fallbacks, CPUID or live providers.
 
 ## VYRON 1.0.5
 
@@ -27,7 +28,7 @@
 - Fixed the VYRON icon in desktop and Start Menu shortcuts with a valid ICO resource.
 - Added automatic GitHub Release checks and user notification for new versions.
 - Added the external SHA-256-verified updater and reduced self-contained package layout.
-- Added `VYRON.Updater.exe`, offline CPU catalog, logo, icon and sandbox recipes to the end-user package.
+- Added `VYRON.Updater.exe`, logo, icon and sandbox recipes to the end-user package. (The CPU catalog mentioned by this historical entry is no longer shipped.)
 
 ## VYRON 1.0.0
 
@@ -38,7 +39,7 @@
 - Renamed the main `Graphics Card` tab to `GPU / CPU`.
 - Added CPU identification, CPU Sensors and CPU details/telemetry views.
 - Added static CPU fields from `Win32_Processor` and dynamic CPU values from the existing LibreHardwareMonitor session.
-- Added guarded CPUID leaf parsing, Windows CPU-set hybrid-core probing and an exact-match offline CPU specification catalog.
+- Historical legacy note: this release added guarded CPUID leaf parsing, Windows CPU-set probing and an offline CPU specification catalog. The catalog has since been removed; current Vyron relies on runtime discovery only.
 - Added source/error provenance to CPU diagnostics and hardware JSON export.
 - Improved legacy NVIDIA fan fallback so valid LibreHardwareMonitor RPM readings are used when NVAPI reports zero/unavailable tachometer data.
 - Unsupported CPU fields remain `N/A`; no base frequency, turbo, TDP or hybrid-core values are fabricated.
@@ -50,3 +51,9 @@
 - Added NVIDIA, AMD and Intel GPU details where the installed driver exposes them.
 - Public edition no longer downloads or installs PawnIO automatically.
 - Added GitHub Actions build workflow and self-contained Windows publishing scripts.
+# 1.0.10
+
+- Added optional Intel IGCL telemetry and capability-gated fan endpoints with automatic-mode restore.
+- Added universal Windows GPU identity discovery for Intel, AMD and NVIDIA adapters.
+- Preserved read-only behavior when the Intel driver does not expose a verified adapter or fan-control path.
+

@@ -52,9 +52,11 @@ namespace GPUControlLab.Backends
                 if (adapter.CanReadFanPercent)
                     info.Capabilities |= HardwareCapability.FanPwmRead;
                 if (adapter.CanWriteFanPercent)
-                    info.Capabilities |= HardwareCapability.FanPwmWrite | HardwareCapability.FanCurve;
+                    info.Capabilities |= HardwareCapability.FanPwmWrite;
                 if (adapter.CanRestoreFanDefault)
                     info.Capabilities |= HardwareCapability.FanAutoRestore;
+                if (adapter.CanWriteFanPercent && adapter.CanRestoreFanDefault)
+                    info.Capabilities |= HardwareCapability.FanCurve;
 
                 info.AddNote($"ADL adapter index: {adapter.AdapterIndex}");
                 info.AddNote(adapter.PciLocation);

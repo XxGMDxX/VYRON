@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using LibreHardwareMonitor.Hardware;
 
@@ -47,6 +48,7 @@ namespace GPUControlLab
             public float? VoltageV;
             public float? MaxTemperatureC;
             public DateTimeOffset UpdatedAtUtc;
+            public bool IsStale;
             public Dictionary<string, MetricReading> Metrics = new Dictionary<string, MetricReading>(StringComparer.OrdinalIgnoreCase);
             public List<SensorTelemetry> Details = new List<SensorTelemetry>();
         }
@@ -65,10 +67,16 @@ namespace GPUControlLab
 
         private readonly Computer _computer;
         private readonly List<DeviceTelemetry> _devices = new List<DeviceTelemetry>();
+        private readonly object _refreshGate = new object();
 
-        public IReadOnlyList<DeviceTelemetry> Devices => _devices;
+        public IReadOnlyList<DeviceTelemetry> Devices
+        {
+            get { lock (_refreshGate) return _devices.ToArray(); }
+        }
         public bool IsOpen { get; private set; }
         public string LastError { get; private set; } = "";
+        public double LastRefreshDurationMs { get; private set; }
+        public long RefreshCount { get; private set; }
 
         public SystemTelemetryBackend()
         {
@@ -81,48 +89,65 @@ namespace GPUControlLab
 
         public bool Open()
         {
-            if (IsOpen) return true;
+            lock (_refreshGate)
+            {
+                if (IsOpen) return true;
 
-            try
-            {
-                _computer.Open();
-                IsOpen = true;
-                LastError = "";
-                Refresh();
-                return true;
-            }
-            catch (Exception ex)
-            {
-                LastError = ex.Message;
-                IsOpen = false;
-                return false;
+                try
+                {
+                    _computer.Open();
+                    IsOpen = true;
+                    LastError = "";
+                    Refresh();
+                    return true;
+                }
+                catch (Exception ex)
+                {
+                    LastError = ex.Message;
+                    IsOpen = false;
+                    return false;
+                }
             }
         }
 
         public IReadOnlyList<DeviceTelemetry> Refresh()
         {
-            _devices.Clear();
-            if (!IsOpen) return _devices;
-
-            try
+            lock (_refreshGate)
             {
-                foreach (IHardware hw in _computer.Hardware)
+                Stopwatch stopwatch = Stopwatch.StartNew();
+                try
                 {
-                    if (!IsTelemetryHardware(hw.HardwareType))
-                        continue;
+                    _devices.Clear();
+                    if (!IsOpen) return _devices.ToArray();
 
-                    UpdateTree(hw);
-                    _devices.Add(CreateSnapshot(hw));
+                    try
+                    {
+                        bool updateFailed = false;
+                        foreach (IHardware hw in _computer.Hardware)
+                        {
+                            if (!IsTelemetryHardware(hw.HardwareType))
+                                continue;
+
+                            UpdateTree(hw, ref updateFailed);
+                            _devices.Add(CreateSnapshot(hw, updateFailed));
+                        }
+
+                        LastError = updateFailed ? "One or more telemetry providers returned an update error; values may be stale." : "";
+                    }
+                    catch (Exception ex)
+                    {
+                        LastError = ex.Message;
+                    }
+
+                    return _devices.ToArray();
                 }
-
-                LastError = "";
+                finally
+                {
+                    stopwatch.Stop();
+                    LastRefreshDurationMs = stopwatch.Elapsed.TotalMilliseconds;
+                    RefreshCount++;
+                }
             }
-            catch (Exception ex)
-            {
-                LastError = ex.Message;
-            }
-
-            return _devices;
         }
 
         private static bool IsTelemetryHardware(HardwareType type)
@@ -133,14 +158,14 @@ namespace GPUControlLab
                    type == HardwareType.GpuIntel;
         }
 
-        private static void UpdateTree(IHardware hw)
+        private static void UpdateTree(IHardware hw, ref bool updateFailed)
         {
-            try { hw.Update(); } catch { }
+            try { hw.Update(); } catch { updateFailed = true; }
             foreach (IHardware sub in hw.SubHardware)
-                UpdateTree(sub);
+                UpdateTree(sub, ref updateFailed);
         }
 
-        private static DeviceTelemetry CreateSnapshot(IHardware hw)
+        private static DeviceTelemetry CreateSnapshot(IHardware hw, bool stale)
         {
             List<ISensor> sensors = EnumerateSensors(hw).ToList();
             bool cpu = hw.HardwareType == HardwareType.Cpu;
@@ -173,14 +198,15 @@ namespace GPUControlLab
                 VoltageV = cpu ? ReadCpuVoltage(sensors) : null,
                 MaxTemperatureC = cpu ? MaxValid(sensors.Where(s => s.SensorType == SensorType.Temperature)) : null,
                 UpdatedAtUtc = updatedAt,
-                Details = CreateDetails(sensors, updatedAt)
+                IsStale = stale,
+                Details = CreateDetails(sensors, updatedAt, stale)
             };
-            snapshot.Metrics = BuildMetrics(snapshot, cpu, effectiveClockSource, updatedAt);
+            snapshot.Metrics = BuildMetrics(snapshot, cpu, effectiveClockSource, updatedAt, stale);
             return snapshot;
         }
 
-        private static Dictionary<string, MetricReading> BuildMetrics(
-            DeviceTelemetry device, bool cpu, string effectiveClockSource, DateTimeOffset updatedAt)
+        internal static Dictionary<string, MetricReading> BuildMetrics(
+            DeviceTelemetry device, bool cpu, string effectiveClockSource, DateTimeOffset updatedAt, bool stale)
         {
             var metrics = new Dictionary<string, MetricReading>(StringComparer.OrdinalIgnoreCase);
             if (cpu)
@@ -206,6 +232,18 @@ namespace GPUControlLab
                 AddMetric(metrics, "fan_rpm", device.FanRpm, "RPM", "LibreHardwareMonitor", updatedAt);
                 AddMetric(metrics, "fan_control", device.FanControlPercent, "%", "LibreHardwareMonitor", updatedAt);
             }
+            if (stale)
+            {
+                foreach (MetricReading metric in metrics.Values)
+                {
+                    if (metric.Value.HasValue)
+                    {
+                        metric.Status = MetricStatus.TemporarilyUnavailable;
+                        metric.Reason = "Hardware update failed; value may be stale";
+                    }
+                }
+            }
+
             return metrics;
         }
 
@@ -217,13 +255,13 @@ namespace GPUControlLab
                 Value = value,
                 Unit = unit,
                 Provider = provider,
-                Status = value.HasValue ? MetricStatus.Available : MetricStatus.TemporarilyUnavailable,
+                Status = value.HasValue ? MetricStatus.Available : MetricStatus.UnsupportedByHardware,
                 UpdatedAtUtc = updatedAt,
                 Reason = value.HasValue ? "" : unavailableReason
             };
         }
 
-        private static List<SensorTelemetry> CreateDetails(List<ISensor> sensors, DateTimeOffset updatedAt)
+        private static List<SensorTelemetry> CreateDetails(List<ISensor> sensors, DateTimeOffset updatedAt, bool stale)
         {
             return sensors
                 .Where(s => s.Value.HasValue)
@@ -234,9 +272,9 @@ namespace GPUControlLab
                     Value = s.Value,
                     Unit = SensorUnit(s.SensorType),
                     Provider = "LibreHardwareMonitor",
-                    Status = MetricStatus.Available,
+                    Status = stale ? MetricStatus.TemporarilyUnavailable : MetricStatus.Available,
                     UpdatedAtUtc = updatedAt,
-                    Reason = ""
+                    Reason = stale ? "Hardware update failed; value may be stale" : ""
                 })
                 .ToList();
         }
@@ -471,8 +509,12 @@ namespace GPUControlLab
 
         public void Dispose()
         {
-            try { _computer.Close(); } catch { }
-            IsOpen = false;
+            lock (_refreshGate)
+            {
+                try { _computer.Close(); } catch { }
+                IsOpen = false;
+                _devices.Clear();
+            }
         }
     }
 }
