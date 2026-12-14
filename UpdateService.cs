@@ -15,6 +15,9 @@ namespace GPUControlLab
     internal sealed class UpdateInfo
     {
         public string Version;
+        public string ReleaseName;
+        public string ReleaseNotes;
+        public string PublishedAt;
         public bool IsPrerelease;
         public string DownloadUrl;
         public string Digest;
@@ -34,6 +37,9 @@ namespace GPUControlLab
             using JsonDocument document = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
             JsonElement root = document.RootElement;
             string tag = root.TryGetProperty("tag_name", out JsonElement tagElement) ? tagElement.GetString() ?? "" : "";
+            string releaseName = root.TryGetProperty("name", out JsonElement nameElement) ? nameElement.GetString() ?? "" : "";
+            string releaseNotes = root.TryGetProperty("body", out JsonElement bodyElement) ? bodyElement.GetString() ?? "" : "";
+            string publishedAt = root.TryGetProperty("published_at", out JsonElement publishedElement) ? publishedElement.GetString() ?? "" : "";
             bool prerelease = root.TryGetProperty("prerelease", out JsonElement prereleaseElement) && prereleaseElement.ValueKind == JsonValueKind.True;
             bool draft = root.TryGetProperty("draft", out JsonElement draftElement) && draftElement.ValueKind == JsonValueKind.True;
             JsonElement assets = root.TryGetProperty("assets", out JsonElement assetElement) ? assetElement : default;
@@ -54,6 +60,9 @@ namespace GPUControlLab
             return new UpdateInfo
             {
                 Version = version,
+                ReleaseName = releaseName,
+                ReleaseNotes = releaseNotes,
+                PublishedAt = publishedAt,
                 IsPrerelease = prerelease,
                 Available = available,
                 DownloadUrl = downloadUrl,
