@@ -18,6 +18,7 @@ namespace GPUControlLab.Core
             {
                 if (provider == null) continue;
 
+                string backendName = SafeBackendName(provider);
                 IEnumerable<HardwareDeviceInfo> detected;
                 try
                 {
@@ -29,9 +30,9 @@ namespace GPUControlLab.Core
                     {
                         new HardwareDeviceInfo
                         {
-                            Key = "backend-error:" + HardwareIdentity.Normalize(provider.BackendName),
+                            Key = "backend-error:" + HardwareIdentity.Normalize(backendName),
                             Kind = HardwareDeviceKind.Controller,
-                            Name = provider.BackendName + " backend",
+                            Name = backendName + " backend",
                             Capabilities = HardwareCapability.None
                         }
                     };
@@ -42,7 +43,8 @@ namespace GPUControlLab.Core
                 foreach (HardwareDeviceInfo item in detected)
                 {
                     if (item == null || string.IsNullOrWhiteSpace(item.Key)) continue;
-                    item.AddBackend(provider.BackendName);
+                    item.AddBackend(backendName);
+                    item.RecordCapabilitySources(backendName);
 
                     if (merged.TryGetValue(item.Key, out HardwareDeviceInfo existing))
                         existing.MergeFrom(item);
@@ -57,6 +59,19 @@ namespace GPUControlLab.Core
                 .ThenBy(d => d.Vendor)
                 .ThenBy(d => d.Name, StringComparer.OrdinalIgnoreCase));
             LastRefresh = DateTime.Now;
+        }
+
+        private static string SafeBackendName(IHardwareCapabilityProvider provider)
+        {
+            try
+            {
+                string name = provider.BackendName;
+                return string.IsNullOrWhiteSpace(name) ? provider.GetType().Name : name.Trim();
+            }
+            catch
+            {
+                return provider.GetType().Name;
+            }
         }
     }
 }

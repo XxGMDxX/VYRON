@@ -1,6 +1,6 @@
 # VYRON
 
-VYRON 1.0.6 is a Windows hardware telemetry and control utility for GPU, CPU, fans, PCIe and Super I/O diagnostics.
+VYRON 1.0.9 is a Windows hardware telemetry and control utility for GPU, CPU, fans, PCIe and Super I/O diagnostics.
 
 ## Public build
 
@@ -17,9 +17,9 @@ This repository is the public edition. It does not include LabLink, remote telem
 
 Some readings are driver- or hardware-dependent. Run VYRON as administrator when Windows or the selected backend requires it.
 
-CPU identification is read once asynchronously from Windows `Win32_Processor`, with local registry/environment fallbacks for basic identity. Live CPU values are read from the existing LibreHardwareMonitor session; unsupported values are shown as `N/A`. Base frequency, turbo frequency, TDP and hybrid P/E-core classification are not inferred when the installed firmware or backend does not expose a reliable value.
+CPU identification is read once asynchronously from Windows `Win32_Processor`, with local registry/environment fallbacks for basic identity. Live CPU values are read from the existing LibreHardwareMonitor session; unsupported values are shown as `N/A`. Base frequency, turbo frequency and TDP are not inferred when the installed firmware or backend does not expose a reliable value. Hybrid reporting shows observed Windows CPU-set efficiency classes and does not assume that a class is a commercial P-core/E-core label.
 
-The CPU identity pipeline also checks guarded CPUID leaves for family/model/stepping, brand, cache topology, nominal frequency, virtualization and hybrid CPU-set information. `CpuSpecsCatalog.json` is an offline exact-name catalog for manufacturer specifications; catalog values are labelled as specifications and never replace detected core/thread counts.
+The CPU identity pipeline checks guarded CPUID leaves for family/model/stepping, brand, cache topology, nominal frequency, virtualization and hybrid CPU-set information. Values not exposed reliably by Windows, CPUID or the active hardware provider remain `N/A`; Vyron does not use a commercial CPU model catalog or fabricate TDP, turbo, cache or core-count values.
 
 Diagnostics provides NVAPI/NVML/AMD backend status and `HW JSON` export. The export includes CPU identity provenance, WMI/CPUID errors, sensor names/identifiers and the values used by the GPU/CPU views.
 
@@ -44,9 +44,9 @@ The executable is `bin/Release/net10.0-windows/VYRON.exe`. `BUILD.bat` performs 
 
 ## Publish
 
-Run `PUBLISH_EXE.bat` to create a self-contained `win-x64` package. Review the resulting folder before distributing it.
+Run `PUBLISH_EXE.bat` to create a clean self-contained `win-x64` package and the matching `VYRON-win-x64.zip` update asset. The script removes stale publish outputs and rejects the retired CPU catalog; review the resulting folder and ZIP before distributing them.
 
-For end users, the recommended artifact is `VYRON-1.0.6-Setup.exe`, generated from `Installer/VYRON.iss` with Inno Setup. The installed folder is intentionally small: the self-contained `VYRON.exe`, `VYRON.Updater.exe`, the icon, offline CPU catalog, logo and sandbox recipes.
+For end users, the recommended artifact is `VYRON-1.0.9-Setup.exe`, generated from `Installer/VYRON.iss` with Inno Setup. The installed folder is intentionally small: the self-contained `VYRON.exe`, `VYRON.Updater.exe`, the icon, logo and sandbox recipes.
 
 The updater checks only the public `XxGMDxX/VYRON` GitHub Releases endpoint. It downloads a release asset only after the user requests the update, verifies its SHA-256 digest, closes VYRON and uses `VYRON.Updater.exe` to replace the installation.
 
@@ -56,8 +56,8 @@ The updater checks only the public `XxGMDxX/VYRON` GitHub Releases endpoint. It 
 2. Copy the contents of `GitHub_Public` into the repository root.
 3. Confirm that `.gitignore` excludes `bin/`, `obj/`, local settings, dumps and logs.
 4. Review `SECURITY_AUDIT.md` and search the source for private URLs, IPs, tokens and local paths.
-5. Commit the source, `README.md`, `LICENSE` and the current version (`1.0.3`). This repository uses the MIT license; review third-party dependency notices separately.
-6. Build and test the Release artifact before creating a GitHub release/tag such as `v1.0.3`.
+5. Commit the source, `README.md`, `LICENSE` and the current version (`1.0.9`). This repository uses the MIT license; review third-party dependency notices separately.
+6. Build and test the Release artifact before creating a GitHub release/tag such as `v1.0.9`.
 
 ### Optional GitHub CLI flow
 

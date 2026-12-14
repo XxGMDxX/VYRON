@@ -4,6 +4,7 @@ using System.IO;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using Microsoft.Win32;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
@@ -257,6 +258,7 @@ namespace GPUControlLab
             InitializeTrayIcon();
             Load += OnLoad;
             FormClosing += OnClosing;
+            SystemEvents.PowerModeChanged += OnPowerModeChanged;
             _timer.Tick += delegate { RefreshLive(); };
             _pcieLiveTimer.Tick += delegate { RefreshPcieLive(); };
             _fanCurveTimer.Tick += delegate
@@ -1132,7 +1134,13 @@ namespace GPUControlLab
 
         private void RefreshCapabilitiesUi()
         {
-            IHardwareCapabilityProvider[] providers =
+            var providers = new List<IHardwareCapabilityProvider>
+            {
+            };
+            if (_cpuIdentityCache != null)
+                providers.Add(new CpuIdentityCapabilityProvider(_cpuIdentityCache));
+
+            providers.AddRange(new IHardwareCapabilityProvider[]
             {
                 new SystemTelemetryCapabilityProvider(_systemTelemetry),
                 new IntelGpuCapabilityProvider(_systemTelemetry),
@@ -1143,7 +1151,7 @@ namespace GPUControlLab
                 new BoardPlatformCapabilityProvider(_boardInfo, _pcie),
                 new MotherboardCapabilityProvider(_motherboard),
                 new SuperIoCapabilityProvider(_superIo)
-            };
+            });
 
             _hardwareInventory.Rebuild(providers);
 
@@ -1504,9 +1512,9 @@ namespace GPUControlLab
             return p;
         }
 
-        private void UpdateFanCenterTelemetry(bool forceRebuild = false)
+        private void UpdateFanCenterTelemetry(bool forceRebuild = false, IReadOnlyList<SystemTelemetryBackend.DeviceTelemetry> snapshot = null)
         {
-            var devices = _systemTelemetry.Refresh();
+            IReadOnlyList<SystemTelemetryBackend.DeviceTelemetry> devices = snapshot ?? _systemTelemetry.Refresh();
             string signature = string.Join("|", devices.Select(d => d.Key + "=" + d.Name));
 
             if (forceRebuild || signature != _telemetrySignature)
@@ -1654,6 +1662,7 @@ namespace GPUControlLab
                     Backend = UnifiedFanManager.FanBackend.DellSmm,
                     BackendIndex = 0,
                     Driver = new DellSmmFanEndpointDriver(_dellSmm, 0),
+                    ManualSupported = true,
                     CurveSupported = true,
                     CurveSupportReason = "Control global Dell por niveles; no PWM continuo",
                     Rpm = rpm
@@ -1673,6 +1682,7 @@ namespace GPUControlLab
                         Backend = UnifiedFanManager.FanBackend.Nvml,
                         BackendIndex = (int)i,
                         Driver = new NvmlFanEndpointDriver(_nvml, _nvapi, _nvmlDevice, _gpuIndex, i),
+                        ManualSupported = _nvml.CanWriteFanSpeed,
                         CurveSupported = _nvml.CanWriteFanSpeed && _nvml.CanRestoreFanDefault,
                         CurveSupportReason = _nvml.CanWriteFanSpeed && _nvml.CanRestoreFanDefault ? "NVML manual/auto disponible" : "NVML solo lectura"
                     });
@@ -1689,6 +1699,7 @@ namespace GPUControlLab
                     Backend = UnifiedFanManager.FanBackend.Nvapi,
                     BackendIndex = 0,
                     Driver = new NvapiFanEndpointDriver(_nvapi, _gpuIndex),
+                    ManualSupported = _nvapi.CanWriteFanControl,
                     CurveSupported = _nvapi.CanWriteFanControl,
                     CurveSupportReason = _nvapi.CanWriteFanControl ? "NVAPI manual/auto disponible" : "NVAPI solo lectura",
                     Rpm = nvState.Rpm,
@@ -1705,6 +1716,7 @@ namespace GPUControlLab
                     Backend = UnifiedFanManager.FanBackend.Nvapi,
                     BackendIndex = 0,
                     Driver = new NvapiLegacyControlFanEndpointDriver(_nvapi, _gpuIndex),
+                    ManualSupported = true,
                     CurveSupported = true,
                     CurveSupportReason = "NVAPI legacy manual/auto disponible"
                 });
@@ -1719,6 +1731,7 @@ namespace GPUControlLab
                     Backend = UnifiedFanManager.FanBackend.Nvapi,
                     BackendIndex = 0,
                     Driver = new NvapiLegacyTachFanEndpointDriver(_nvapi, _gpuIndex),
+                    ManualSupported = false,
                     CurveSupported = false,
                     CurveSupportReason = "Solo lectura RPM"
                 });
@@ -1741,6 +1754,7 @@ namespace GPUControlLab
                         Backend = UnifiedFanManager.FanBackend.AmdAdl,
                         BackendIndex = adapter.AdapterIndex,
                         Driver = new AmdAdlFanEndpointDriver(_amdAdl, adapter),
+                        ManualSupported = true,
                         CurveSupported = true,
                         CurveSupportReason = "AMD ADL manual/auto disponible"
                     });
@@ -1753,6 +1767,9 @@ namespace GPUControlLab
 
                 foreach (var c in _motherboard.Controls)
                 {
+                    if (c == null || c.Control == null)
+                        continue;
+
                     _fanManager.Fans.Add(new UnifiedFanManager.FanEndpoint
                     {
                         Key = "mb:" + c.Id,
@@ -1761,9 +1778,10 @@ namespace GPUControlLab
                         Backend = UnifiedFanManager.FanBackend.MotherboardPawn,
                         BackendIndex = c.Id,
                         Driver = new MotherboardFanEndpointDriver(_motherboard, c.Id),
+                        ManualSupported = true,
                         CurveSupported = true,
                         CurveSupportReason = "PawnIO control disponible",
-                        ReportedPercent = c.Sensor.Value
+                        ReportedPercent = c.Sensor?.Value
                     });
                 }
             }
@@ -1853,6 +1871,7 @@ namespace GPUControlLab
                 Backend = UnifiedFanManager.FanBackend.FintekNative,
                 BackendIndex = channel,
                 Driver = new FintekNativeFanEndpointDriver(_fintekProbe, channel),
+                ManualSupported = true,
                 CurveSupported = true,
                 CurveSupportReason = "Fintek control validado",
                 Rpm = probeFan.DecodedRpm ?? probeFan.LhmRpm,
@@ -1958,6 +1977,13 @@ namespace GPUControlLab
                         return;
                     }
 
+                    if (mode.SelectedIndex == (int)UnifiedFanManager.FanMode.Manual && !f.ManualSupported)
+                    {
+                        mode.SelectedIndex = (int)UnifiedFanManager.FanMode.Auto;
+                        MessageBox.Show(f.DisplayName + ": control manual no disponible.", "Control no aplicable");
+                        return;
+                    }
+
                     f.Mode = (UnifiedFanManager.FanMode)mode.SelectedIndex;
 
                     if (f.Mode == UnifiedFanManager.FanMode.Auto)
@@ -1975,7 +2001,8 @@ namespace GPUControlLab
                     Minimum = 0,
                     Maximum = 100,
                     Value = Math.Clamp(f.ManualPercent, 0, 100),
-                    TickFrequency = 10
+                    TickFrequency = 10,
+                    Enabled = f.ManualSupported
                 };
                 slider.SetBounds(98, 87, 135, 42);
                 slider.ValueChanged += delegate
@@ -2138,23 +2165,22 @@ namespace GPUControlLab
             if (_curveSensorSelect.Items.Count > 0) _curveSensorSelect.SelectedIndex = 0;
         }
 
-        private bool TryGetCurveTemperature(string source, out uint temperature)
+        private bool TryGetCurveTemperature(string source, out uint temperature, IReadOnlyList<SystemTelemetryBackend.DeviceTelemetry> telemetrySnapshot = null)
         {
             temperature = 0;
             if (source == "gpu:selected")
             {
-                uint? current = CurrentTemperature();
+                uint? current = CurrentTemperature(telemetrySnapshot);
                 if (current.HasValue) { temperature = current.Value; return true; }
                 return false;
             }
 
-            _systemTelemetry.Refresh();
-            var devices = _systemTelemetry.Devices;
+            IReadOnlyList<SystemTelemetryBackend.DeviceTelemetry> devices = telemetrySnapshot ?? _systemTelemetry.Refresh();
             if (source == "max:cpu-gpu")
             {
                 var values = devices.Where(x => x.TemperatureC.HasValue).Select(x => x.TemperatureC.Value)
                     .Where(x => x > 0 && x < 200).ToList();
-                uint? gpu = CurrentTemperature();
+                uint? gpu = CurrentTemperature(telemetrySnapshot);
                 if (gpu.HasValue) values.Add(gpu.Value);
                 if (values.Count == 0) return false;
                 temperature = (uint)Math.Round(values.Max());
@@ -2174,6 +2200,8 @@ namespace GPUControlLab
 
         private bool ApplyUnifiedFanPercent(UnifiedFanManager.FanEndpoint f, int pct)
         {
+            if (f == null || !f.ManualSupported)
+                return false;
             pct = Math.Clamp(pct, 0, 100);
             f.LastCommandPercent = pct;
 
@@ -2202,6 +2230,7 @@ namespace GPUControlLab
 
         private void RunFanCurves()
         {
+            IReadOnlyList<SystemTelemetryBackend.DeviceTelemetry> telemetrySnapshot = _systemTelemetry.Refresh();
             uint? temp = null;
             _curveSourceValue.Text = temp.HasValue ? temp.Value + " °C" : "-- °C";
 
@@ -2213,7 +2242,7 @@ namespace GPUControlLab
                 if (!f.CurveSupported)
                     continue;
 
-                bool hasTemperature = TryGetCurveTemperature(f.TemperatureSource, out uint curveTemperature);
+                bool hasTemperature = TryGetCurveTemperature(f.TemperatureSource, out uint curveTemperature, telemetrySnapshot);
                 if (_curveFanSelect.SelectedIndex >= 0 &&
                     _curveFanSelect.SelectedIndex < _fanManager.Fans.Count &&
                     ReferenceEquals(_fanManager.Fans[_curveFanSelect.SelectedIndex], f))
@@ -2238,6 +2267,7 @@ namespace GPUControlLab
                     if (!ApplyUnifiedFanPercent(f, target))
                     {
                         f.CurveSupported = false;
+                        f.ManualSupported = false;
                         f.CurveSupportReason = "El driver rechazó el control manual";
                         f.Mode = UnifiedFanManager.FanMode.Auto;
                     }
@@ -3242,145 +3272,7 @@ namespace GPUControlLab
             }
         }
 
-        #if false // Public build: OpenCL Stress removed.
-        private TabPage BuildStressTab()
-        {
-            var p = new TabPage("OpenCL Stress");
-            p.Controls.Add(C("Dispositivo OpenCL", 28, 28));
-            _clDevice.DropDownStyle = ComboBoxStyle.DropDownList; _clDevice.SetBounds(28, 52, 520, 30); p.Controls.Add(_clDevice);
 
-            p.Controls.Add(C("Duración (s)", 28, 115));
-            _stressSeconds.SetBounds(28, 140, 120, 30); _stressSeconds.Minimum = 1; _stressSeconds.Maximum = 3600; _stressSeconds.Value = 60; p.Controls.Add(_stressSeconds);
-
-            p.Controls.Add(C("Buffer (MiB)", 190, 115));
-            _stressBuffer.SetBounds(190, 140, 120, 30); _stressBuffer.Minimum = 16; _stressBuffer.Maximum = 1024; _stressBuffer.Value = 128; p.Controls.Add(_stressBuffer);
-
-            p.Controls.Add(C("Kernel rounds", 350, 115));
-            _stressRounds.SetBounds(350, 140, 120, 30); _stressRounds.Minimum = 32; _stressRounds.Maximum = 4096; _stressRounds.Value = 512; p.Controls.Add(_stressRounds);
-
-            p.Controls.Add(C("Abort temp °C", 510, 115));
-            _stressTempLimit.SetBounds(510, 140, 120, 30); _stressTempLimit.Minimum = 50; _stressTempLimit.Maximum = 100; _stressTempLimit.Value = 80; p.Controls.Add(_stressTempLimit);
-
-            var start = new Button { Text = "START stress" }; start.SetBounds(28, 220, 160, 44); start.Click += async delegate { await StartStress(); }; p.Controls.Add(start);
-            var stop = new Button { Text = "STOP" }; stop.SetBounds(205, 220, 130, 44); stop.Click += delegate { _opencl.Stop(); }; p.Controls.Add(stop);
-
-            _stressStatus.SetBounds(28, 300, 760, 180); _stressStatus.BorderStyle = BorderStyle.FixedSingle;
-            _stressStatus.Padding = new Padding(8); _stressStatus.Font = new Font("Consolas", 10F); p.Controls.Add(_stressStatus);
-
-            p.Controls.Add(new Label
-            {
-                Text = "El stress no renderiza ninguna ventana: ejecuta un kernel OpenCL de cálculo/memoria. La build usa NVML y, en sistemas AMD-only, AMD ADLX con fallback ADL como fuente térmica de seguridad.",
-                AutoSize = false, Size = new Size(760, 70), Location = new Point(28, 515), ForeColor = SystemColors.GrayText
-            });
-            return p;
-        }
-
-        #endif
-
-        #if false // Public build: LabLink/remote telemetry is intentionally excluded.
-        private TabPage BuildLabUplinkTab()
-        {
-            var p = new TabPage("Lab Uplink");
-
-            var title = new Label
-            {
-                Text = "VYRON Remote Lab Telemetry",
-                Font = new Font("Segoe UI Semibold", 15F, FontStyle.Bold),
-                AutoSize = true,
-                Location = new Point(24, 24)
-            };
-            p.Controls.Add(title);
-
-            p.Controls.Add(new Label
-            {
-                Text = "Módulo temporal/separable para estaciones de prueba. Envía snapshots técnicos al servidor de laboratorio y reintenta si el equipo inicia sin Internet.",
-                AutoSize = false,
-                Location = new Point(24, 62),
-                Size = new Size(1020, 45),
-                ForeColor = SystemColors.GrayText
-            });
-
-            _labEnabled.Text = "Enviar automáticamente al iniciar / cuando vuelva la conexión";
-            _labEnabled.AutoSize = true;
-            _labEnabled.Location = new Point(28, 120);
-            _labEnabled.CheckedChanged += delegate
-            {
-                if (_labEnabled.Checked != LabTelemetryClient.Shared.Settings.Enabled)
-                    LabTelemetryClient.Shared.SetEnabled(_labEnabled.Checked);
-                RefreshLabUplinkUi();
-            };
-            p.Controls.Add(_labEnabled);
-
-            p.Controls.Add(C("Servidor configurado", 28, 165));
-            _labEndpoint.SetBounds(28, 190, 780, 30);
-            _labEndpoint.ReadOnly = true;
-            _labEndpoint.Font = new Font("Consolas", 9F);
-            p.Controls.Add(_labEndpoint);
-
-            var send = new Button { Text = "Enviar snapshot ahora" };
-            send.SetBounds(28, 245, 180, 40);
-            send.Click += async delegate
-            {
-                LabTelemetryClient.Shared.QueueManual();
-                await LabTelemetryClient.Shared.FlushNowAsync();
-                RefreshLabUplinkUi();
-            };
-            p.Controls.Add(send);
-
-            var retry = new Button { Text = "Reintentar cola" };
-            retry.SetBounds(220, 245, 150, 40);
-            retry.Click += async delegate
-            {
-                await LabTelemetryClient.Shared.FlushNowAsync();
-                RefreshLabUplinkUi();
-            };
-            p.Controls.Add(retry);
-
-            p.Controls.Add(C("Estado", 28, 315));
-            _labStatus.SetBounds(28, 340, 960, 28);
-            _labStatus.Font = new Font("Segoe UI Semibold", 10.5F);
-            p.Controls.Add(_labStatus);
-
-            p.Controls.Add(C("Último envío correcto", 28, 385));
-            _labLastSend.SetBounds(28, 410, 420, 28);
-            p.Controls.Add(_labLastSend);
-
-            p.Controls.Add(C("Pendientes", 490, 385));
-            _labPending.SetBounds(490, 410, 240, 28);
-            p.Controls.Add(_labPending);
-
-            p.Controls.Add(C("Etiqueta opcional de estación", 28, 450));
-            _labStationLabel.SetBounds(28, 475, 300, 30);
-            p.Controls.Add(_labStationLabel);
-            var saveStation = new Button { Text = "Guardar etiqueta" };
-            saveStation.SetBounds(340, 473, 145, 34);
-            saveStation.Click += delegate
-            {
-                LabTelemetryClient.Shared.Settings.StationLabel = (_labStationLabel.Text ?? "").Trim();
-                try { LabTelemetryClient.Shared.Settings.Save(); } catch { }
-                RefreshLabUplinkUi();
-            };
-            p.Controls.Add(saveStation);
-
-            _labPrivacy.Multiline = true;
-            _labPrivacy.ReadOnly = true;
-            _labPrivacy.ScrollBars = ScrollBars.Vertical;
-            _labPrivacy.BackColor = SystemColors.Window;
-            _labPrivacy.SetBounds(28, 525, 960, 115);
-            _labPrivacy.Text =
-                "Privacidad de esta build de laboratorio:\r\n" +
-                "• No se envía nombre de usuario ni nombre del PC.\r\n" +
-                "• No se envían IP local/pública, MAC ni seriales de almacenamiento/placa.\r\n" +
-                "• Se envían modelo de board/BIOS, CPU/GPU, chipset, PCI/PCIe, Super I/O/EC, sensores, capabilities y errores saneados.\r\n" +
-                "• Las rutas C:\\Users\\... de los stack traces se redactan antes de guardarlas.\r\n" +
-                "• Se usa un GUID aleatorio de estación para agrupar pruebas sin usar IP/nombre de PC.\r\n" +
-                "• El servidor receptor de VYRON no consulta ni persiste la IP remota del request.";
-            p.Controls.Add(_labPrivacy);
-
-            return p;
-        }
-
-        #endif
 
         private TabPage BuildDiagnosticsTab()
         {
@@ -3561,9 +3453,19 @@ namespace GPUControlLab
                 await DownloadAndLaunchUpdateAsync(info);
                 Close();
             }
-            catch
+            catch (Exception ex)
             {
-                // Automatic checks are silent when GitHub is offline or unavailable.
+                try
+                {
+                    File.AppendAllText(Path.Combine(Path.GetTempPath(), "VYRON-update.log"),
+                        DateTime.Now.ToString("O") + " Automatic update flow failed: " + ex + Environment.NewLine);
+                }
+                catch { }
+                // Do not hide a failure after the user accepted an update. The log also
+                // preserves the root cause when the check itself fails before the dialog.
+                if (!IsDisposed)
+                    MessageBox.Show(this, "No se pudo completar la actualización.\r\n\r\n" + ex.Message +
+                        "\r\n\r\nRevisa %TEMP%\\VYRON-update.log.", "Actualización", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
 
@@ -3624,35 +3526,14 @@ namespace GPUControlLab
         private void ApplyCpuIdentityUi(CpuIdentityInfo info)
         {
             _cpuIdentityCache = info;
+            RefreshCapabilitiesUi();
             SetLabelText(_cpuName, info.Name);
             SetLabelText(_cpuArchitecture, info.Architecture);
             SetLabelText(_cpuCoresThreads, info.PhysicalCores + " / " + info.LogicalProcessors);
             SetLabelText(_cpuSocket, info.Socket);
             SetLabelText(_cpuFrequency, info.BaseFrequency + " / " + info.TurboFrequency);
             SetLabelText(_cpuCacheL3, info.CacheL3);
-            var rows = new[]
-            {
-                new[] { "Manufacturer", info.Manufacturer },
-                new[] { "Model", info.Name },
-                new[] { "Architecture", info.Architecture },
-                new[] { "Microarchitecture / codename", info.Microarchitecture + " / " + info.Codename },
-                new[] { "Family / model / stepping", info.Family + " / " + info.Model + " / " + info.Stepping },
-                new[] { "Physical cores", info.PhysicalCores },
-                new[] { "Logical processors", info.LogicalProcessors },
-                new[] { "Base frequency", info.BaseFrequency },
-                new[] { "Turbo max", info.TurboFrequency },
-                new[] { "Max frequency (WMI)", info.MaxWmiFrequency },
-                new[] { "Socket", info.Socket },
-                new[] { "Cache L1I / L1D", info.CacheL1Instructions + " / " + info.CacheL1Data },
-                new[] { "Cache L1 / L2 / L3", info.CacheL1 + " / " + info.CacheL2 + " / " + info.CacheL3 },
-                new[] { "Instructions", info.Instructions },
-                new[] { "Virtualization", info.Virtualization },
-                new[] { "P/E cores", info.HybridCores },
-                new[] { "TDP", info.Tdp },
-                new[] { "WMI error", string.IsNullOrWhiteSpace(info.WmiError) ? "None" : info.WmiError },
-                new[] { "CPUID error", string.IsNullOrWhiteSpace(info.CpuidError) ? "None" : info.CpuidError },
-                new[] { "Source", info.Source }
-            };
+            List<string[]> rows = CpuIdentityPresentation.BuildIdentityRows(info);
 
             _cpuIdentityList.BeginUpdate();
             try
@@ -3691,22 +3572,9 @@ namespace GPUControlLab
                     : Math.Max(_cpuMaxObserved.Value, cpu.MaxTemperatureC.Value);
             SetLabelText(_cpuMaxTemperature, FormatSensor(_cpuMaxObserved, "°C"));
 
-            var rows = new List<string[]>();
-            void AddIdentity(string name, string value) => rows.Add(new[] { "Identity / " + name, value ?? "N/A" });
-            AddIdentity("Manufacturer", _cpuIdentityCache.Manufacturer);
-            AddIdentity("Microarchitecture / codename", _cpuIdentityCache.Microarchitecture + " / " + _cpuIdentityCache.Codename);
-            AddIdentity("Family / model / stepping", _cpuIdentityCache.Family + " / " + _cpuIdentityCache.Model + " / " + _cpuIdentityCache.Stepping);
-            AddIdentity("Max frequency (WMI)", _cpuIdentityCache.MaxWmiFrequency);
-            AddIdentity("Cache L1I / L1D", _cpuIdentityCache.CacheL1Instructions + " / " + _cpuIdentityCache.CacheL1Data);
-            AddIdentity("Cache L1 / L2", _cpuIdentityCache.CacheL1 + " / " + _cpuIdentityCache.CacheL2);
-            AddIdentity("Instructions", _cpuIdentityCache.Instructions);
-            AddIdentity("Virtualization", _cpuIdentityCache.Virtualization);
-            AddIdentity("WMI error", string.IsNullOrWhiteSpace(_cpuIdentityCache.WmiError) ? "None" : _cpuIdentityCache.WmiError);
-            AddIdentity("CPUID error", string.IsNullOrWhiteSpace(_cpuIdentityCache.CpuidError) ? "None" : _cpuIdentityCache.CpuidError);
-            AddIdentity("P/E cores", _cpuIdentityCache.HybridCores);
-            AddIdentity("TDP", _cpuIdentityCache.Tdp);
-            AddIdentity("Source", _cpuIdentityCache.Source);
-            AddIdentity("Effective clock source", cpu?.EffectiveClockSource ?? "N/A");
+            var rows = CpuIdentityPresentation.BuildTelemetryIdentityRows(_cpuIdentityCache);
+            rows.Add(new[] { "Telemetry status", cpu == null ? "NotAvailable" : cpu.IsStale ? "Stale" : "Available" });
+            rows.Add(new[] { "Identity / Effective clock source", cpu?.EffectiveClockSource ?? "N/A" });
             foreach (SystemTelemetryBackend.SensorTelemetry sensor in cpu?.Details ?? new List<SystemTelemetryBackend.SensorTelemetry>())
                 rows.Add(new[] { sensor.Type + " / " + sensor.Name, FormatSensor(sensor.Value, sensor.Unit) });
 
@@ -4016,7 +3884,7 @@ namespace GPUControlLab
             else { _fanIndex.Maximum = 0; _fanIndex.Value = 0; }
         }
 
-        private uint? CurrentTemperature()
+        private uint? CurrentTemperature(IReadOnlyList<SystemTelemetryBackend.DeviceTelemetry> telemetrySnapshot = null)
         {
             if (_nvmlDevice != IntPtr.Zero && _nvml.TryGetTemperature(_nvmlDevice, out uint t, out int s) && t > 0 && t <= 200)
                 return t;
@@ -4047,7 +3915,8 @@ namespace GPUControlLab
                 }
             }
 
-            _systemTelemetry.Refresh();
+            if (telemetrySnapshot == null)
+                _systemTelemetry.Refresh();
             var telemetryGpu = SelectedTelemetryGpu();
             if (telemetryGpu?.TemperatureC.HasValue == true)
                 return (uint)Math.Clamp((int)Math.Round(telemetryGpu.TemperatureC.Value), 0, 200);
@@ -4058,7 +3927,7 @@ namespace GPUControlLab
         private void RefreshLive()
         {
             SetSensorRedraw(false);
-            _systemTelemetry.Refresh();
+            IReadOnlyList<SystemTelemetryBackend.DeviceTelemetry> telemetrySnapshot = _systemTelemetry.Refresh();
             RefreshCpuTelemetryUi();
             UpdateTrayTelemetry();
             var telemetryGpu = SelectedTelemetryGpu();
@@ -4176,7 +4045,7 @@ namespace GPUControlLab
             SetLabelText(_fanPwm, fanPwm);
             RefreshFan();
             RefreshGpuDetails();
-            UpdateFanCenterTelemetry();
+            UpdateFanCenterTelemetry(snapshot: telemetrySnapshot);
             SetSensorRedraw(true);
         }
 
@@ -4224,11 +4093,21 @@ namespace GPUControlLab
         {
             if (_fanBackend.SelectedIndex == 0)
             {
+                if (!_nvml.IsAvailable || _nvmlDevice == IntPtr.Zero || !_nvml.CanWriteFanSpeed)
+                {
+                    MessageBox.Show("Unsupported: NVML fan-write capability or device is unavailable.", "NVML fan");
+                    return;
+                }
                 int r = _nvml.SetFanSpeed(_nvmlDevice, (uint)_fanIndex.Value, pct);
                 MessageBox.Show(_nvml.Describe(r), $"NVML fan {pct}%");
             }
             else
             {
+                if (!_nvapi.IsAvailable || !_nvapi.CanWriteFanControl)
+                {
+                    MessageBox.Show("Unsupported: NVAPI fan-write capability is unavailable.", "NVAPI fan");
+                    return;
+                }
                 int r = _nvapi.SetFan(_gpuIndex, false, pct, out string d);
                 MessageBox.Show(d, $"NVAPI fan {pct}%");
             }
@@ -4239,11 +4118,21 @@ namespace GPUControlLab
         {
             if (_fanBackend.SelectedIndex == 0)
             {
+                if (!_nvml.IsAvailable || _nvmlDevice == IntPtr.Zero || !_nvml.CanRestoreFanDefault)
+                {
+                    MessageBox.Show("Unsupported: NVML fan-restore capability or device is unavailable.", "NVML Auto");
+                    return;
+                }
                 int r = _nvml.RestoreFan(_nvmlDevice, (uint)_fanIndex.Value);
                 MessageBox.Show(_nvml.Describe(r), "NVML Auto");
             }
             else
             {
+                if (!_nvapi.IsAvailable || !_nvapi.CanWriteFanControl)
+                {
+                    MessageBox.Show("Unsupported: NVAPI fan-restore capability is unavailable.", "NVAPI Auto");
+                    return;
+                }
                 _nvapi.SetFan(_gpuIndex, true, 0, out string d);
                 MessageBox.Show(d, "NVAPI Auto");
             }
@@ -4287,32 +4176,26 @@ namespace GPUControlLab
 
         private void ApplyOffsets()
         {
-            int rc = _nvml.SetCoreOffset(_nvmlDevice, (int)_coreOffset.Value);
-            int rm = _nvml.SetMemOffset(_nvmlDevice, (int)_memOffset.Value);
-            string s = $"Core: {_nvml.Describe(rc)}\nMemory: {_nvml.Describe(rm)}";
+            if (!_nvml.IsAvailable || _nvmlDevice == IntPtr.Zero)
+            {
+                const string unavailable = "NVML/device unavailable; no offset write was attempted.";
+                MessageBox.Show(unavailable, "Clock offsets");
+                AppendDiag(unavailable);
+                return;
+            }
+
+            string core = _nvml.CanWriteCoreOffset
+                ? _nvml.Describe(_nvml.SetCoreOffset(_nvmlDevice, (int)_coreOffset.Value))
+                : "Unsupported (NVML core-offset write export unavailable)";
+            string memory = _nvml.CanWriteMemoryOffset
+                ? _nvml.Describe(_nvml.SetMemOffset(_nvmlDevice, (int)_memOffset.Value))
+                : "Unsupported (NVML memory-offset write export unavailable)";
+            string s = $"Core: {core}\nMemory: {memory}";
             MessageBox.Show(s, "Clock offsets");
             AppendDiag(s);
             LoadClockInfo();
         }
 
-        #if false // Public build: OpenCL Stress removed.
-        private async Task StartStress()
-        {
-            if (_clDevice.SelectedIndex < 0) { MessageBox.Show("No hay dispositivo OpenCL."); return; }
-            try
-            {
-                await _opencl.StartAsync(
-                    _clDevice.SelectedIndex,
-                    (int)_stressSeconds.Value,
-                    (int)_stressBuffer.Value,
-                    (int)_stressRounds.Value,
-                    CurrentTemperature,
-                    (uint)_stressTempLimit.Value);
-            }
-            catch (Exception ex) { MessageBox.Show(ex.Message, "OpenCL stress"); }
-        }
-
-        #endif
 
         private void Snapshot()
         {
@@ -4358,6 +4241,12 @@ namespace GPUControlLab
                 cpuIdentity = _cpuIdentityCache,
                 cpuSensors = _systemTelemetry.Devices.Where(x => x.Kind == "CPU"),
                 gpuSensors = _systemTelemetry.Devices.Where(x => x.Kind == "GPU"),
+                telemetryPerformance = new
+                {
+                    refreshCount = _systemTelemetry.RefreshCount,
+                    lastRefreshDurationMs = _systemTelemetry.LastRefreshDurationMs,
+                    lastError = _systemTelemetry.LastError
+                },
                 gpu = new { name = _name.Text, driver = _driver.Text, vbios = _vbios.Text, fan = _fan.Text, fanPwm = _fanPwm.Text },
                 nvidiaLegacy = NvidiaLegacyDiagnostics.Analyze(_name.Text, _driver.Text),
                 backends = new { nvml = _nvml.Capabilities(), nvapi = _nvapi.RawSnapshot(_gpuIndex), amdAdl = _amdAdl.StatusText(), amdAdlx = _amdAdlx.StatusText() }
@@ -4466,52 +4355,42 @@ namespace GPUControlLab
                 else if (cmd == "fan" && a.Length >= 4 && a[1].Equals("nvml", StringComparison.OrdinalIgnoreCase) && a[2].Equals("set", StringComparison.OrdinalIgnoreCase))
                 {
                     uint p = uint.Parse(a[3]); if (p > 100) throw new ArgumentOutOfRangeException("0-100");
-                    int r = _nvml.SetFanSpeed(_nvmlDevice, (uint)_fanIndex.Value, p);
-                    ConsoleWrite(_nvml.Describe(r)); RefreshFan();
+                    if (!_nvml.IsAvailable || _nvmlDevice == IntPtr.Zero || !_nvml.CanWriteFanSpeed)
+                        ConsoleWrite("Unsupported: NVML fan write capability or device is unavailable.");
+                    else
+                    {
+                        int r = _nvml.SetFanSpeed(_nvmlDevice, (uint)_fanIndex.Value, p);
+                        ConsoleWrite(_nvml.Describe(r)); RefreshFan();
+                    }
                 }
                 else if (cmd == "fan" && a.Length >= 3 && a[1].Equals("nvml", StringComparison.OrdinalIgnoreCase) && a[2].Equals("auto", StringComparison.OrdinalIgnoreCase))
                 {
-                    ConsoleWrite(_nvml.Describe(_nvml.RestoreFan(_nvmlDevice, (uint)_fanIndex.Value))); RefreshFan();
+                    if (!_nvml.IsAvailable || _nvmlDevice == IntPtr.Zero || !_nvml.CanRestoreFanDefault)
+                        ConsoleWrite("Unsupported: NVML fan-restore capability or device is unavailable.");
+                    else
+                    {
+                        ConsoleWrite(_nvml.Describe(_nvml.RestoreFan(_nvmlDevice, (uint)_fanIndex.Value))); RefreshFan();
+                    }
                 }
                 else if (cmd == "fan" && a.Length >= 4 && a[1].Equals("nvapi", StringComparison.OrdinalIgnoreCase) && a[2].Equals("set", StringComparison.OrdinalIgnoreCase))
                 {
                     uint p = uint.Parse(a[3]); if (p > 100) throw new ArgumentOutOfRangeException("0-100");
-                    _nvapi.SetFan(_gpuIndex, false, p, out string d); ConsoleWrite(d); RefreshFan();
+                    if (!_nvapi.IsAvailable || !_nvapi.CanWriteFanControl)
+                        ConsoleWrite("Unsupported: NVAPI fan-write capability is unavailable.");
+                    else
+                    {
+                        _nvapi.SetFan(_gpuIndex, false, p, out string d); ConsoleWrite(d); RefreshFan();
+                    }
                 }
                 else if (cmd == "fan" && a.Length >= 3 && a[1].Equals("nvapi", StringComparison.OrdinalIgnoreCase) && a[2].Equals("auto", StringComparison.OrdinalIgnoreCase))
                 {
-                    _nvapi.SetFan(_gpuIndex, true, 0, out string d); ConsoleWrite(d); RefreshFan();
+                    if (!_nvapi.IsAvailable || !_nvapi.CanWriteFanControl)
+                        ConsoleWrite("Unsupported: NVAPI fan-restore capability is unavailable.");
+                    else
+                    {
+                        _nvapi.SetFan(_gpuIndex, true, 0, out string d); ConsoleWrite(d); RefreshFan();
+                    }
                 }
-                #if false // Public build: clock controls and OpenCL stress commands removed.
-                else if (cmd == "clock" && a.Length >= 2 && a[1].Equals("status", StringComparison.OrdinalIgnoreCase))
-                {
-                    LoadClockInfo(); ConsoleWrite(_clockInfo.Text);
-                }
-                else if (cmd == "clock" && a.Length >= 3 && a[1].Equals("core", StringComparison.OrdinalIgnoreCase))
-                    ConsoleWrite(_nvml.Describe(_nvml.SetCoreOffset(_nvmlDevice, int.Parse(a[2]))));
-                else if (cmd == "clock" && a.Length >= 3 && a[1].Equals("mem", StringComparison.OrdinalIgnoreCase))
-                    ConsoleWrite(_nvml.Describe(_nvml.SetMemOffset(_nvmlDevice, int.Parse(a[2]))));
-                else if (cmd == "clock" && a.Length >= 2 && a[1].Equals("reset", StringComparison.OrdinalIgnoreCase))
-                {
-                    ConsoleWrite("Core: " + _nvml.Describe(_nvml.SetCoreOffset(_nvmlDevice, 0)));
-                    ConsoleWrite("Mem: " + _nvml.Describe(_nvml.SetMemOffset(_nvmlDevice, 0)));
-                }
-                else if (cmd == "stress" && a.Length >= 2 && a[1].Equals("list", StringComparison.OrdinalIgnoreCase))
-                {
-                    for (int i = 0; i < _opencl.Devices.Count; i++) ConsoleWrite($"[{i}] {_opencl.Devices[i]}");
-                }
-                else if (cmd == "stress" && a.Length >= 2 && a[1].Equals("start", StringComparison.OrdinalIgnoreCase))
-                {
-                    if (_opencl.IsRunning) { ConsoleWrite("Stress ya está corriendo."); return; }
-                    int sec = a.Length >= 3 ? int.Parse(a[2]) : (int)_stressSeconds.Value;
-                    _ = _opencl.StartAsync(_clDevice.SelectedIndex, sec, (int)_stressBuffer.Value, (int)_stressRounds.Value, CurrentTemperature, (uint)_stressTempLimit.Value);
-                    ConsoleWrite("Stress iniciado.");
-                }
-                else if (cmd == "stress" && a.Length >= 2 && a[1].Equals("stop", StringComparison.OrdinalIgnoreCase))
-                {
-                    _opencl.Stop(); ConsoleWrite("Stop solicitado.");
-                }
-                #endif
                 else if (cmd == "board" && a.Length >= 2 && a[1].Equals("status", StringComparison.OrdinalIgnoreCase))
                 {
                     RefreshBoardPlatformUi();
@@ -4659,210 +4538,31 @@ namespace GPUControlLab
             }
         }
 
-        #if false // Public build: no LabLink status, snapshot or remote endpoint code.
-        private void LabTelemetryStatusChanged()
+        private void OnPowerModeChanged(object sender, PowerModeChangedEventArgs e)
         {
-            if (IsDisposed || Disposing) return;
+            if (e.Mode != PowerModes.Resume || IsDisposed || !IsHandleCreated) return;
             try
             {
-                if (InvokeRequired)
-                    BeginInvoke(new Action(RefreshLabUplinkUi));
-                else
-                    RefreshLabUplinkUi();
+                BeginInvoke(new Action(() =>
+                {
+                    if (IsDisposed) return;
+                    try
+                    {
+                        RefreshLive();
+                        AppendDiag("Power resume: telemetry refresh requested.");
+                    }
+                    catch (Exception ex)
+                    {
+                        AppendDiag("Power resume refresh failed: " + ex.GetType().Name + ": " + ex.Message);
+                    }
+                }));
             }
             catch { }
         }
-
-        private void RefreshLabUplinkUi()
-        {
-            if (IsDisposed || Disposing) return;
-            var lab = LabTelemetryClient.Shared;
-            _labEnabled.Checked = lab.Settings.Enabled;
-            _labEndpoint.Text = lab.Settings.Endpoint ?? "--";
-            if (!_labStationLabel.Focused) _labStationLabel.Text = lab.Settings.StationLabel ?? "";
-            _labPending.Text = lab.PendingCount.ToString();
-            _labLastSend.Text = lab.LastSuccessUtc.HasValue
-                ? lab.LastSuccessUtc.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")
-                : "--";
-
-            if (!lab.Settings.Enabled)
-                _labStatus.Text = "DESACTIVADO";
-            else if (!string.IsNullOrWhiteSpace(lab.LastError))
-                _labStatus.Text = "Esperando / reintento: " + lab.LastError;
-            else
-                _labStatus.Text = "Activo · station " + (lab.Settings.StationLabel?.Length > 0 ? lab.Settings.StationLabel : lab.StationId.Substring(0, Math.Min(12, lab.StationId.Length))) + " · " + lab.LastEvent;
-        }
-
-        private string LabTelemetryStatusText()
-        {
-            var lab = LabTelemetryClient.Shared;
-            return $"Enabled={lab.Settings.Enabled}\nEndpoint={lab.Settings.Endpoint}\nStation={lab.StationId}\nStationLabel={lab.Settings.StationLabel}\nSession={lab.SessionId}\nPending={lab.PendingCount}\nLastSuccess={lab.LastSuccessUtc?.ToString("O") ?? "--"}\nLastEvent={lab.LastEvent}\nLastError={lab.LastError}";
-        }
-
-        private object BuildLabTelemetrySnapshot()
-        {
-            if (InvokeRequired)
-            {
-                try { return Invoke(new Func<object>(BuildLabTelemetrySnapshot)); }
-                catch { return new { capture = "ui-unavailable" }; }
-            }
-
-            try { _boardInfo.Refresh(); } catch { }
-            try { if (_motherboard.IsOpen) _motherboard.Refresh(); } catch { }
-            try { _superIo.Refresh(false); } catch { }
-            try { _pcie.RefreshLinkStates(); } catch { }
-            try { if (_systemTelemetry.IsOpen) _systemTelemetry.Refresh(); } catch { }
-
-            var board = new
-            {
-                manufacturer = _boardInfo.BaseBoardManufacturer,
-                product = _boardInfo.BaseBoardProduct,
-                version = _boardInfo.BaseBoardVersion,
-                systemManufacturer = _boardInfo.SystemManufacturer,
-                systemProduct = _boardInfo.SystemProductName,
-                systemFamily = _boardInfo.SystemFamily,
-                systemSku = _boardInfo.SystemSku,
-                biosVendor = _boardInfo.BiosVendor,
-                biosVersion = _boardInfo.BiosVersion,
-                biosDate = _boardInfo.BiosReleaseDate,
-                firmwareMode = _boardInfo.FirmwareMode
-            };
-
-            var telemetry = _systemTelemetry.Devices.Select(d => new
-            {
-                kind = d.Kind,
-                name = d.Name,
-                temperatureC = d.TemperatureC,
-                clockMhz = d.ClockMhz
-            }).ToArray();
-
-            var pcie = _pcie.Devices.Select(d => new
-            {
-                name = d.Name,
-                vendor = d.Manufacturer,
-                className = d.ClassName,
-                pciId = d.VendorDeviceId,
-                deviceType = d.DeviceTypeText,
-                currentLink = d.CurrentLinkText,
-                maximumLink = d.MaxLinkText,
-                currentSpeedCode = d.CurrentLinkSpeedCode,
-                currentWidth = d.CurrentLinkWidth,
-                maxSpeedCode = d.MaxLinkSpeedCode,
-                maxWidth = d.MaxLinkWidth,
-                infrastructure = d.IsInfrastructure
-            }).ToArray();
-
-            var superIo = _superIo.Nodes.Select(n => new
-            {
-                kind = n.Kind,
-                name = n.Name,
-                vendor = n.Vendor,
-                family = n.Family,
-                chipSymbol = n.ChipSymbol,
-                chipId = n.ChipId,
-                chipIdSource = n.ChipIdSource,
-                ports = n.PortSummary,
-                access = n.AccessPath,
-                support = n.Support,
-                temperatures = n.Temperatures,
-                fans = n.Fans,
-                controls = n.Controls,
-                voltages = n.Voltages,
-                sensors = n.Sensors.Take(64).Select(x => new
-                {
-                    type = x.Type,
-                    name = x.Name,
-                    value = x.Value,
-                    identifier = x.Identifier
-                }).ToArray()
-            }).ToArray();
-
-            var motherboardFans = _motherboard.Fans.Select(f => new
-            {
-                id = f.Id,
-                hardware = f.Hardware,
-                name = f.Name,
-                rpm = f.Sensor?.Value
-            }).ToArray();
-
-            var motherboardControls = _motherboard.Controls.Select(c => new
-            {
-                id = c.Id,
-                hardware = c.Hardware,
-                name = c.Name,
-                percent = c.Sensor?.Value,
-                mode = c.Control?.ControlMode.ToString()
-            }).ToArray();
-
-            var capabilities = _hardwareInventory.Devices.Select(d => new
-            {
-                kind = d.Kind.ToString(),
-                vendor = d.Vendor.ToString(),
-                name = d.Name,
-                backends = d.Backends.ToArray(),
-                capabilities = Enum.GetValues(typeof(HardwareCapability))
-                    .Cast<HardwareCapability>()
-                    .Where(c => c != HardwareCapability.None && d.Has(c))
-                    .Select(HardwareCapabilityNames.Display)
-                    .ToArray(),
-                notes = d.Notes.Select(SanitizeLabNote).ToArray()
-            }).ToArray();
-
-            return new
-            {
-                privacy = new
-                {
-                    usernameIncluded = false,
-                    machineNameIncluded = false,
-                    ipIncluded = false,
-                    macIncluded = false,
-                    serialNumbersIncluded = false
-                },
-                runtime = new
-                {
-                    os = System.Runtime.InteropServices.RuntimeInformation.OSDescription,
-                    osArchitecture = System.Runtime.InteropServices.RuntimeInformation.OSArchitecture.ToString(),
-                    processArchitecture = System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture.ToString(),
-                    framework = System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription,
-                    app = "VYRON",
-                    appVersion = "1.0.0"
-                },
-                board,
-                telemetry,
-                motherboard = new
-                {
-                    open = _motherboard.IsOpen,
-                    temperatureCount = _motherboard.TemperatureCount,
-                    voltageCount = _motherboard.VoltageCount,
-                    fans = motherboardFans,
-                    controls = motherboardControls,
-                    hardwareTree = _motherboard.HardwareNames.Take(32).ToArray()
-                },
-                superIo,
-                pcie,
-                capabilities
-            };
-        }
-
-        private static string SanitizeLabNote(string note)
-        {
-            if (string.IsNullOrWhiteSpace(note)) return note ?? "";
-            string value = note;
-            try
-            {
-                string user = Environment.UserName;
-                if (!string.IsNullOrWhiteSpace(user)) value = value.Replace(user, "<redacted>", StringComparison.OrdinalIgnoreCase);
-                string machine = Environment.MachineName;
-                if (!string.IsNullOrWhiteSpace(machine)) value = value.Replace(machine, "<redacted>", StringComparison.OrdinalIgnoreCase);
-            }
-            catch { }
-            return value;
-        }
-
-        #endif
 
         private void OnClosing(object sender, FormClosingEventArgs e)
         {
+            SystemEvents.PowerModeChanged -= OnPowerModeChanged;
             SavePreferences();
             _trayIcon.Visible = false;
             _trayIcon.Dispose();
@@ -4871,6 +4571,7 @@ namespace GPUControlLab
             _pcieLiveTimer.Stop();
             _fanCurveTimer.Stop();
             _fintekLiveTimer.Stop();
+            try { _fanManager.RestoreAllToAuto(); } catch { }
 
             // Best effort: devolver fan a automático por ambas rutas.
             try

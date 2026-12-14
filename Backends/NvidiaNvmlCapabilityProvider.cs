@@ -43,7 +43,7 @@ namespace GPUControlLab.Backends
                     Kind = HardwareDeviceKind.Gpu,
                     Vendor = HardwareVendor.Nvidia,
                     Name = name,
-                    Capabilities = HardwareCapability.Identity | HardwareCapability.FanCurve
+                    Capabilities = HardwareCapability.Identity
                 };
 
                 if (_nvml.TryGetTemperature(device, out _, out _)) info.Capabilities |= HardwareCapability.TemperatureRead;
@@ -63,6 +63,8 @@ namespace GPUControlLab.Backends
                     if (_nvml.CanReadFanSpeed) info.Capabilities |= HardwareCapability.FanPwmRead;
                     if (_nvml.CanWriteFanSpeed) info.Capabilities |= HardwareCapability.FanPwmWrite;
                     if (_nvml.CanRestoreFanDefault) info.Capabilities |= HardwareCapability.FanAutoRestore;
+                    if (_nvml.CanWriteFanSpeed && _nvml.CanRestoreFanDefault)
+                        info.Capabilities |= HardwareCapability.FanCurve;
                 }
 
                 if (_nvml.CanReadCoreOffset) info.Capabilities |= HardwareCapability.CoreClockOffsetRead;

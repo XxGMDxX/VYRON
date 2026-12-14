@@ -45,12 +45,19 @@ namespace GPUControlLab.Backends
                     Capabilities = HardwareCapability.Identity
                 };
 
-                if (device.TemperatureC.HasValue) info.Capabilities |= HardwareCapability.TemperatureRead;
-                if (device.ClockMhz.HasValue) info.Capabilities |= HardwareCapability.CoreClockRead;
-                if (device.MemoryClockMhz.HasValue) info.Capabilities |= HardwareCapability.MemoryClockRead;
-                if (device.UsagePercent.HasValue) info.Capabilities |= HardwareCapability.UtilizationRead;
-                if (device.PowerW.HasValue) info.Capabilities |= HardwareCapability.PowerRead;
-                if (device.FanRpm.HasValue) info.Capabilities |= HardwareCapability.FanRpmRead;
+                if (!device.IsStale)
+                {
+                    if (device.TemperatureC.HasValue) info.Capabilities |= HardwareCapability.TemperatureRead;
+                    if (device.ClockMhz.HasValue) info.Capabilities |= HardwareCapability.CoreClockRead;
+                    if (device.MemoryClockMhz.HasValue) info.Capabilities |= HardwareCapability.MemoryClockRead;
+                    if (device.UsagePercent.HasValue) info.Capabilities |= HardwareCapability.UtilizationRead;
+                    if (device.PowerW.HasValue) info.Capabilities |= HardwareCapability.PowerRead;
+                    if (device.FanRpm.HasValue) info.Capabilities |= HardwareCapability.FanRpmRead;
+                }
+                else
+                {
+                    info.AddNote("Telemetry snapshot is stale; dynamic Intel GPU read capabilities are not advertised until refresh succeeds.");
+                }
 
                 info.AddBackend("LibreHardwareMonitor");
                 info.AddNote("Intel GPU sensor tree detected: " + device.Key);

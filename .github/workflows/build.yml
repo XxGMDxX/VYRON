@@ -26,6 +26,13 @@ jobs:
         run: dotnet build GPUControlLab.csproj -c Release --no-restore
       - name: Publish VYRON
         run: dotnet publish GPUControlLab.csproj -c Release -r win-x64 --self-contained true -o publish/VYRON -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=false -p:DebugType=None -p:DebugSymbols=false
+      - name: ARM64 publish probe
+        shell: pwsh
+        run: |
+          $probe = Join-Path $env:RUNNER_TEMP 'vyron-arm64-probe'
+          dotnet publish GPUControlLab.csproj -c Release -r win-arm64 --self-contained true -o $probe -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=false -p:DebugType=None -p:DebugSymbols=false
+          if (-not (Test-Path (Join-Path $probe 'VYRON.exe'))) { throw 'ARM64 publish did not produce VYRON.exe.' }
+          if (Test-Path (Join-Path $probe 'CpuSpecsCatalog.json')) { throw 'Retired CPU catalog appeared in ARM64 output.' }
       - name: Publish updater
         run: dotnet publish Updater/VYRON.Updater.csproj -c Release -r win-x64 --self-contained true -o publish/Updater -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:PublishTrimmed=false -p:DebugType=None -p:DebugSymbols=false
       - name: Prepare installer source
@@ -34,8 +41,11 @@ jobs:
           New-Item -ItemType Directory -Force publish/Package, publish/Package/Sandbox/Recipes | Out-Null
           Copy-Item publish/VYRON/VYRON.exe publish/Package/VYRON.exe -Force
           Copy-Item publish/Updater/VYRON.Updater.exe publish/Package/VYRON.Updater.exe -Force
-          Copy-Item CpuSpecsCatalog.json, Vyron_02_Cristal.png, VYRON.ico publish/Package/ -Force
+          Copy-Item Vyron_02_Cristal.png, VYRON.ico publish/Package/ -Force
           Copy-Item Sandbox/Recipes/* publish/Package/Sandbox/Recipes/ -Force
+          if (Test-Path publish/Package/CpuSpecsCatalog.json) {
+            throw 'Retired CpuSpecsCatalog.json must not be included in the release package.'
+          }
       - name: Install Inno Setup
         shell: pwsh
         run: choco install innosetup --no-progress -y
@@ -44,11 +54,26 @@ jobs:
         run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" Installer/VYRON.iss'
       - name: Package release
         shell: pwsh
-        run: Compress-Archive -Path publish/Package/* -DestinationPath publish/VYRON-win-x64.zip
+        run: |
+          Compress-Archive -Path publish/Package/* -DestinationPath publish/VYRON-win-x64.zip
+          $entries = tar -tf publish/VYRON-win-x64.zip
+          if ($entries -contains 'CpuSpecsCatalog.json') {
+            throw 'Retired CpuSpecsCatalog.json must not be included in the release ZIP.'
+          }
+          if (-not ($entries -contains 'VYRON.exe') -or -not ($entries -contains 'VYRON.Updater.exe')) {
+            throw 'Release ZIP is missing a required executable.'
+          }
+          if ($env:GITHUB_REF -like 'refs/tags/v*') {
+            $expected = $env:GITHUB_REF_NAME.Substring(1)
+            $actual = (Get-Item publish/Package/VYRON.exe).VersionInfo.FileVersion
+            if (-not $actual.StartsWith($expected + '.', [StringComparison]::OrdinalIgnoreCase) -and $actual -ne $expected) {
+              throw "VYRON.exe version $actual does not match release tag $expected."
+            }
+          }
       - name: Upload VYRON artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VYRON-${{ github.ref_name }}
+          name: VYRON-build-${{ github.run_id }}
           path: |
             publish/VYRON-win-x64.zip
             publish/Installer/VYRON-*-Setup.exe
