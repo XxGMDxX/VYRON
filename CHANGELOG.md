@@ -1,5 +1,8 @@
 # Changelog
 
+## VYRON 1.0.11
+
+
 ## Próxima versión
 
 - El actualizador muestra las notas de la release antes de descargarla.
