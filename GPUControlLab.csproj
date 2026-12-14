@@ -17,10 +17,10 @@
     <Title>VYRON</Title>
     <Product>VYRON</Product>
     <Description>GPU and hardware telemetry control for Windows</Description>
-    <Version>1.0.12</Version>
-    <InformationalVersion>1.0.12</InformationalVersion>
-    <AssemblyVersion>1.0.12.0</AssemblyVersion>
-    <FileVersion>1.0.12.0</FileVersion>
+    <Version>1.0.13</Version>
+    <InformationalVersion>1.0.13</InformationalVersion>
+    <AssemblyVersion>1.0.13.0</AssemblyVersion>
+    <FileVersion>1.0.13.0</FileVersion>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="Tests\**" />
