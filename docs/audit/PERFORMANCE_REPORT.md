@@ -15,3 +15,14 @@ The telemetry backend now records `LastRefreshDurationMs` and `RefreshCount` for
 Within the WinForms live-refresh cycle, the telemetry snapshot is now passed to the Fan Center instead of calling `Refresh()` a second time. This removes a known duplicate polling call; no percentage improvement is claimed without controlled runtime measurements.
 
 Fan-curve evaluation now takes one telemetry snapshot per curve run and reuses it for all endpoints, avoiding one sensor refresh per controlled fan.
+
+## Controlled before/after sample
+
+A temporary reflection-based read-only harness measured the previous remote commit (`09a0841`) and the merged implementation (`586961c`). Each version ran in a separate process on this Windows host, opened the same LibreHardwareMonitor backend, performed 12 refreshes, and observed 3 devices. Five runs per version produced these medians (milliseconds):
+
+| Implementation | Run medians | Mean of run medians |
+| --- | --- | ---: |
+| Previous commit | 94.506, 94.544, 93.667, 95.100, 100.078 | 95.579 |
+| Merged implementation | 94.056, 94.914, 94.240, 100.035, 94.551 | 95.559 |
+
+The observed difference is approximately -0.02%, which is within normal run-to-run noise. No performance improvement is claimed. The measurement confirms comparable behavior on this host; allocation, CPU-idle and native-call profiling remain outside this sample.
