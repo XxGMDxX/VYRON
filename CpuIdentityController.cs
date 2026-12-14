@@ -6,19 +6,39 @@ namespace GPUControlLab
     // Keeps the blocking WMI/CPUID read outside MainForm and outside the UI thread.
     internal sealed class CpuIdentityController
     {
-        private readonly CpuIdentityBackend _backend = new CpuIdentityBackend();
+        private readonly Func<CpuIdentityInfo> _reader;
+        private readonly object _sync = new object();
+        private Task<CpuIdentityInfo> _loadTask;
+
+        public CpuIdentityController()
+        {
+            var backend = new CpuIdentityBackend();
+            _reader = backend.Read;
+        }
+
+        internal CpuIdentityController(Func<CpuIdentityInfo> reader)
+        {
+            _reader = reader ?? throw new ArgumentNullException(nameof(reader));
+        }
 
         public void LoadAsync(Action<CpuIdentityInfo> completed, Action<Exception> failed = null)
         {
-            Task.Run(() => _backend.Read()).ContinueWith(task =>
+            Task<CpuIdentityInfo> task;
+            lock (_sync)
             {
-                if (task.IsCanceled) return;
-                if (task.IsFaulted)
+                _loadTask ??= Task.Run(_reader);
+                task = _loadTask;
+            }
+
+            task.ContinueWith(completedTask =>
+            {
+                if (completedTask.IsCanceled) return;
+                if (completedTask.IsFaulted)
                 {
-                    failed?.Invoke(task.Exception?.GetBaseException());
+                    failed?.Invoke(completedTask.Exception?.GetBaseException());
                     return;
                 }
-                completed?.Invoke(task.Result);
+                completed?.Invoke(completedTask.Result);
             }, TaskScheduler.Default);
         }
     }

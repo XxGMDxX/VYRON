@@ -181,6 +181,12 @@ namespace GPUControlLab
                 return false;
             }
 
+            if (_controls[id].Control == null)
+            {
+                message = "Control channel unavailable; no write was attempted.";
+                return false;
+            }
+
             percent = Math.Clamp(percent, 0f, 100f);
 
             try
@@ -203,6 +209,12 @@ namespace GPUControlLab
             if (id < 0 || id >= _controls.Count)
             {
                 message = "Control ID inválido.";
+                return false;
+            }
+
+            if (_controls[id].Control == null)
+            {
+                message = "Control channel unavailable; no restore was attempted.";
                 return false;
             }
 

@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0"
 
 echo ===========================================================
-echo   VYRON 1.0.3 - CLEAN BUILD
+echo   VYRON 1.0.8 - CLEAN BUILD
 echo ===========================================================
 echo.
 
@@ -28,11 +28,11 @@ if not exist "%CD%\bin\Release\net10.0-windows\VYRON.exe" goto :error
 
 echo.
 echo ===========================================================
-echo BUILD OK - VYRON 1.0.3
+echo BUILD OK - VYRON 1.0.8
 echo ===========================================================
 echo.
 echo IMPORTANTE: al abrir, la barra de titulo debe decir:
-echo VYRON 1.0.3
+echo VYRON 1.0.8
 echo.
 echo EXE:
 echo %CD%\bin\Release\net10.0-windows\VYRON.exe

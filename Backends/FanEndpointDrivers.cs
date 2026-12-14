@@ -59,6 +59,11 @@ namespace GPUControlLab.Backends
 
         public bool SetManual(UnifiedFanManager.FanEndpoint endpoint, int percent, out string message)
         {
+            if (!_nvml.IsAvailable || _device == IntPtr.Zero || !_nvml.CanWriteFanSpeed)
+            {
+                message = "Unsupported: NVML fan-write capability or device is unavailable.";
+                return false;
+            }
             int status = _nvml.SetFanSpeed(_device, _fanIndex, (uint)Math.Clamp(percent, 0, 100));
             message = _nvml.Describe(status);
             return status == NvmlNative.Success;
@@ -66,6 +71,11 @@ namespace GPUControlLab.Backends
 
         public bool SetAuto(UnifiedFanManager.FanEndpoint endpoint, out string message)
         {
+            if (!_nvml.IsAvailable || _device == IntPtr.Zero || !_nvml.CanRestoreFanDefault)
+            {
+                message = "Unsupported: NVML fan-restore capability or device is unavailable.";
+                return false;
+            }
             int status = _nvml.RestoreFan(_device, _fanIndex);
             message = _nvml.Describe(status);
             return status == NvmlNative.Success;
@@ -96,12 +106,22 @@ namespace GPUControlLab.Backends
 
         public bool SetManual(UnifiedFanManager.FanEndpoint endpoint, int percent, out string message)
         {
+            if (!_nvapi.IsAvailable || !_nvapi.CanWriteFanControl)
+            {
+                message = "Unsupported: NVAPI fan-write capability is unavailable.";
+                return false;
+            }
             int status = _nvapi.SetFan(_gpuIndex, false, (uint)Math.Clamp(percent, 0, 100), out message);
             return status == NvapiDirect.Ok;
         }
 
         public bool SetAuto(UnifiedFanManager.FanEndpoint endpoint, out string message)
         {
+            if (!_nvapi.IsAvailable || !_nvapi.CanWriteFanControl)
+            {
+                message = "Unsupported: NVAPI fan-restore capability is unavailable.";
+                return false;
+            }
             int status = _nvapi.SetFan(_gpuIndex, true, 0, out message);
             return status == NvapiDirect.Ok;
         }
@@ -160,12 +180,22 @@ namespace GPUControlLab.Backends
 
         public bool SetManual(UnifiedFanManager.FanEndpoint endpoint, int percent, out string message)
         {
+            if (!_nvapi.IsAvailable || !_nvapi.CanWriteFanControl)
+            {
+                message = "Unsupported: NVAPI legacy fan-write capability is unavailable.";
+                return false;
+            }
             int status = _nvapi.SetFan(_gpuIndex, false, (uint)Math.Clamp(percent, 0, 100), out message);
             return status == NvapiDirect.Ok;
         }
 
         public bool SetAuto(UnifiedFanManager.FanEndpoint endpoint, out string message)
         {
+            if (!_nvapi.IsAvailable || !_nvapi.CanWriteFanControl)
+            {
+                message = "Unsupported: NVAPI legacy fan-restore capability is unavailable.";
+                return false;
+            }
             int status = _nvapi.SetFan(_gpuIndex, true, 0, out message);
             return status == NvapiDirect.Ok;
         }

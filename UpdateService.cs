@@ -14,6 +14,7 @@ namespace GPUControlLab
     internal sealed class UpdateInfo
     {
         public string Version;
+        public bool IsPrerelease;
         public string DownloadUrl;
         public string Digest;
         public bool Available;
@@ -31,32 +32,41 @@ namespace GPUControlLab
             response.EnsureSuccessStatusCode();
             using JsonDocument document = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
             JsonElement root = document.RootElement;
-            string tag = root.TryGetProperty("tag_name", out JsonElement tagElement) ? tagElement.GetString() : "";
+            string tag = root.TryGetProperty("tag_name", out JsonElement tagElement) ? tagElement.GetString() ?? "" : "";
+            bool prerelease = root.TryGetProperty("prerelease", out JsonElement prereleaseElement) && prereleaseElement.ValueKind == JsonValueKind.True;
+            bool draft = root.TryGetProperty("draft", out JsonElement draftElement) && draftElement.ValueKind == JsonValueKind.True;
             JsonElement assets = root.TryGetProperty("assets", out JsonElement assetElement) ? assetElement : default;
             JsonElement asset = assets.ValueKind == JsonValueKind.Array
-                ? assets.EnumerateArray().FirstOrDefault(x => x.TryGetProperty("name", out JsonElement n) && n.GetString() == AssetName)
+                ? assets.EnumerateArray().FirstOrDefault(x => x.TryGetProperty("name", out JsonElement n) && (n.GetString() ?? "") == AssetName)
                 : default;
 
             string version = tag.TrimStart('v', 'V');
-            bool available = Version.TryParse(version, out Version remote) &&
-                             remote > Assembly.GetExecutingAssembly().GetName().Version;
+            string numericVersion = version.Split('-', 2)[0];
+            bool validVersion = Version.TryParse(numericVersion, out Version remote);
+            string downloadUrl = asset.ValueKind == JsonValueKind.Object && asset.TryGetProperty("browser_download_url", out JsonElement url)
+                ? url.GetString() ?? "" : "";
+            string digest = asset.ValueKind == JsonValueKind.Object && asset.TryGetProperty("digest", out JsonElement digestElement)
+                ? digestElement.GetString() ?? "" : "";
+            bool available = validVersion && !draft && !prerelease &&
+                             remote > Assembly.GetExecutingAssembly().GetName().Version &&
+                             IsAllowedDownloadUri(downloadUrl) && IsValidSha256Digest(digest, out _);
             return new UpdateInfo
             {
                 Version = version,
+                IsPrerelease = prerelease,
                 Available = available,
-                DownloadUrl = asset.ValueKind == JsonValueKind.Object && asset.TryGetProperty("browser_download_url", out JsonElement url)
-                    ? url.GetString() : "",
-                Digest = asset.ValueKind == JsonValueKind.Object && asset.TryGetProperty("digest", out JsonElement digest)
-                    ? digest.GetString() : ""
+                DownloadUrl = downloadUrl,
+                Digest = digest
             };
         }
 
         public async Task<string> DownloadAndLaunchAsync(UpdateInfo update, int processId, string targetDirectory, string restartPath, IProgress<UpdateDownloadProgress> progress = null)
         {
-            if (update == null || !update.Available || string.IsNullOrWhiteSpace(update.DownloadUrl))
+            if (update == null || !update.Available || !IsAllowedDownloadUri(update.DownloadUrl) ||
+                !IsValidSha256Digest(update.Digest, out _))
                 throw new InvalidOperationException("No hay un paquete de actualización disponible.");
 
-            string package = Path.Combine(Path.GetTempPath(), "VYRON-update-" + update.Version + ".zip");
+            string package = Path.Combine(Path.GetTempPath(), "VYRON-update-" + Guid.NewGuid().ToString("N") + ".zip");
             Log("Starting download " + update.Version + " from " + update.DownloadUrl);
             using (HttpResponseMessage response = await Client.GetAsync(update.DownloadUrl, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false))
             {
@@ -73,6 +83,8 @@ namespace GPUControlLab
                     downloaded += read;
                     progress?.Report(new UpdateDownloadProgress(downloaded, total));
                 }
+                if (total >= 0 && downloaded != total)
+                    throw new EndOfStreamException("La descarga de la actualización quedó incompleta.");
             }
             Log("Download complete: " + package);
             progress?.Report(new UpdateDownloadProgress(1, 1));
@@ -88,13 +100,15 @@ namespace GPUControlLab
             {
                 ZipArchiveEntry entry = archive.GetEntry("VYRON.Updater.exe")
                     ?? throw new InvalidDataException("El paquete no contiene VYRON.Updater.exe.");
+                if (archive.GetEntry("VYRON.exe") == null)
+                    throw new InvalidDataException("El paquete no contiene VYRON.exe.");
                 entry.ExtractToFile(updater, true);
             }
             if (!File.Exists(updater)) throw new FileNotFoundException("No se encontró VYRON.Updater.exe.", updater);
             Process.Start(new ProcessStartInfo
             {
                 FileName = updater,
-                Arguments = $"--pid {processId} --package \"{package}\" --target \"{targetDirectory}\" --restart \"{restartPath}\"",
+                Arguments = $"--pid {processId} --package \"{package}\" --target \"{targetDirectory}\" --restart \"{restartPath}\" --expected-version \"{update.Version}\"",
                 UseShellExecute = true,
                 Verb = "runas",
                 WorkingDirectory = AppContext.BaseDirectory
@@ -110,13 +124,28 @@ namespace GPUControlLab
 
         private static void VerifyDigest(string path, string digest)
         {
-            if (string.IsNullOrWhiteSpace(digest))
+            if (!IsValidSha256Digest(digest, out string expected))
                 throw new InvalidDataException("La release no contiene digest SHA-256.");
-            string expected = digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? digest.Substring(7) : digest;
             using FileStream stream = File.OpenRead(path);
             string actual = Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant();
             if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("El digest SHA-256 de la actualización no coincide.");
+        }
+
+        internal static bool IsValidSha256Digest(string digest, out string normalized)
+        {
+            normalized = digest?.Trim() ?? "";
+            if (normalized.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase))
+                normalized = normalized.Substring(7);
+            return normalized.Length == 64 && normalized.All(Uri.IsHexDigit);
+        }
+
+        internal static bool IsAllowedDownloadUri(string value)
+        {
+            return Uri.TryCreate(value, UriKind.Absolute, out Uri uri) &&
+                   uri.Scheme == Uri.UriSchemeHttps &&
+                   string.Equals(uri.Host, "github.com", StringComparison.OrdinalIgnoreCase) &&
+                   string.IsNullOrWhiteSpace(uri.UserInfo);
         }
 
         private static HttpClient CreateClient()

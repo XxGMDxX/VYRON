@@ -29,23 +29,40 @@ namespace GPUControlLab.Backends
 
                 HardwareDeviceKind kind = device.Kind == "CPU" ? HardwareDeviceKind.Cpu : HardwareDeviceKind.Gpu;
                 HardwareVendor vendor = HardwareIdentity.DetectVendor(device.Name);
-                string bucket = kind + "|" + vendor + "|" + HardwareIdentity.Normalize(device.Name);
+                string bucket = kind == HardwareDeviceKind.Cpu
+                    ? "CPU|system"
+                    : kind + "|" + vendor + "|" + HardwareIdentity.Normalize(device.Name);
                 int ordinal = ordinals.TryGetValue(bucket, out int n) ? n : 0;
                 ordinals[bucket] = ordinal + 1;
 
                 var info = new HardwareDeviceInfo
                 {
-                    Key = HardwareIdentity.LogicalKey(kind, vendor, device.Name, ordinal),
+                    Key = kind == HardwareDeviceKind.Cpu
+                        ? "cpu:system:0"
+                        : HardwareIdentity.LogicalKey(kind, vendor, device.Name, ordinal),
                     Kind = kind,
                     Vendor = vendor,
                     Name = device.Name,
                     Capabilities = HardwareCapability.Identity
                 };
 
-                if (device.TemperatureC.HasValue)
-                    info.Capabilities |= HardwareCapability.TemperatureRead;
-                if (device.ClockMhz.HasValue)
-                    info.Capabilities |= HardwareCapability.CoreClockRead;
+                if (device.IsStale)
+                {
+                    info.AddNote("Telemetry snapshot is stale; dynamic read capabilities are not advertised until refresh succeeds.");
+                }
+                else
+                {
+                    if (device.TemperatureC.HasValue)
+                        info.Capabilities |= HardwareCapability.TemperatureRead;
+                    if (device.ClockMhz.HasValue)
+                        info.Capabilities |= HardwareCapability.CoreClockRead;
+                    if (device.UsagePercent.HasValue)
+                        info.Capabilities |= HardwareCapability.UtilizationRead;
+                    if (device.PowerW.HasValue)
+                        info.Capabilities |= HardwareCapability.PowerRead;
+                    if (device.VoltageV.HasValue)
+                        info.Capabilities |= HardwareCapability.VoltageRead;
+                }
 
                 result.Add(info);
             }

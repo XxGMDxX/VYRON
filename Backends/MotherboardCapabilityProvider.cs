@@ -38,18 +38,22 @@ namespace GPUControlLab.Backends
                 Kind = HardwareDeviceKind.Motherboard,
                 Vendor = HardwareVendor.Unknown,
                 Name = hardwareName,
-                Capabilities = HardwareCapability.Identity | HardwareCapability.FanCurve
+                Capabilities = HardwareCapability.Identity
             };
 
             if (_motherboard.TemperatureCount > 0) info.Capabilities |= HardwareCapability.TemperatureRead;
             if (_motherboard.VoltageCount > 0) info.Capabilities |= HardwareCapability.VoltageRead;
             if (_motherboard.HardwareNames.Count > 0) info.Capabilities |= HardwareCapability.SuperIoSensorRead;
             if (_motherboard.Fans.Count > 0) info.Capabilities |= HardwareCapability.FanRpmRead;
-            if (_motherboard.Controls.Count > 0)
+            bool hasControlSensor = _motherboard.Controls.Any(c => c.Sensor != null);
+            bool hasWritableControl = _motherboard.Controls.Any(c => c.Control != null);
+            if (hasControlSensor)
+                info.Capabilities |= HardwareCapability.FanPwmRead;
+            if (hasWritableControl)
             {
-                info.Capabilities |= HardwareCapability.FanPwmRead |
-                                     HardwareCapability.FanPwmWrite |
+                info.Capabilities |= HardwareCapability.FanPwmWrite |
                                      HardwareCapability.FanAutoRestore;
+                info.Capabilities |= HardwareCapability.FanCurve;
             }
 
             info.AddNote($"PWM/control channels: {_motherboard.Controls.Count}");

@@ -9,6 +9,7 @@ namespace GPUControlLab.Core
     {
         private readonly HashSet<string> _backends = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly HashSet<string> _notes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<HardwareCapability, HashSet<string>> _capabilitySources = new Dictionary<HardwareCapability, HashSet<string>>();
 
         public string Key { get; set; } = "";
         public HardwareDeviceKind Kind { get; set; } = HardwareDeviceKind.Unknown;
@@ -31,11 +32,36 @@ namespace GPUControlLab.Core
                 _notes.Add(note.Trim());
         }
 
+        public void RecordCapabilitySources(string backend)
+        {
+            if (string.IsNullOrWhiteSpace(backend)) return;
+            foreach (HardwareCapability capability in Enum.GetValues(typeof(HardwareCapability)))
+            {
+                if (capability == HardwareCapability.None || !Has(capability)) continue;
+                if (!_capabilitySources.TryGetValue(capability, out HashSet<string> sources))
+                    _capabilitySources[capability] = sources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                sources.Add(backend.Trim());
+            }
+        }
+
+        public IReadOnlyCollection<string> SourcesFor(HardwareCapability capability) =>
+            _capabilitySources.TryGetValue(capability, out HashSet<string> sources)
+                ? sources
+                : Array.Empty<string>();
+
         public void MergeFrom(HardwareDeviceInfo other)
         {
             if (other == null) return;
 
             Capabilities |= other.Capabilities;
+            if (Kind != HardwareDeviceKind.Unknown && other.Kind != HardwareDeviceKind.Unknown && Kind != other.Kind)
+                AddNote($"Provider kind conflict: retained {Kind}, also reported {other.Kind} from {string.Join(" + ", other.Backends)}.");
+            if (Vendor != HardwareVendor.Unknown && other.Vendor != HardwareVendor.Unknown && Vendor != other.Vendor)
+                AddNote($"Provider vendor conflict: retained {Vendor}, ignored {other.Vendor} from {string.Join(" + ", other.Backends)}.");
+            if (!string.IsNullOrWhiteSpace(Name) && Name != "Unknown device" &&
+                !string.IsNullOrWhiteSpace(other.Name) && other.Name != "Unknown device" &&
+                !string.Equals(Name, other.Name, StringComparison.OrdinalIgnoreCase))
+                AddNote($"Provider name conflict: retained '{Name}', also reported '{other.Name}'.");
             if (Vendor == HardwareVendor.Unknown && other.Vendor != HardwareVendor.Unknown)
                 Vendor = other.Vendor;
             if ((string.IsNullOrWhiteSpace(Name) || Name == "Unknown device") && !string.IsNullOrWhiteSpace(other.Name))
@@ -45,6 +71,13 @@ namespace GPUControlLab.Core
                 AddBackend(backend);
             foreach (string note in other.Notes)
                 AddNote(note);
+            foreach (var source in other._capabilitySources)
+            {
+                if (!_capabilitySources.TryGetValue(source.Key, out HashSet<string> targets))
+                    _capabilitySources[source.Key] = targets = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (string backend in source.Value)
+                    targets.Add(backend);
+            }
         }
 
         public bool Has(HardwareCapability capability) =>
@@ -84,7 +117,8 @@ namespace GPUControlLab.Core
             foreach (HardwareCapability cap in Enum.GetValues(typeof(HardwareCapability)))
             {
                 if (cap == HardwareCapability.None) continue;
-                sb.AppendLine($"  {(Has(cap) ? "[x]" : "[ ]")} {HardwareCapabilityNames.Display(cap)}");
+                string source = SourcesFor(cap).Count > 0 ? " (source: " + string.Join(" + ", SourcesFor(cap)) + ")" : "";
+                sb.AppendLine($"  {(Has(cap) ? "[x]" : "[ ]")} {HardwareCapabilityNames.Display(cap)}{source}");
             }
 
             if (Notes.Count > 0)

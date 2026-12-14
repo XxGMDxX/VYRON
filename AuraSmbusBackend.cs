@@ -302,6 +302,18 @@ namespace GPUControlLab
                 // Apply volatile state only. Never issue ENE SAVE/flash (0xAA) in Sandbox.
                 EneWriteNoLock(Address, applyRegister, 0x01);
 
+                for (int i = 0; i < ledCount; i++)
+                {
+                    ushort rReg = (ushort)(effectBase + (i * 3));
+                    ushort bReg = (ushort)(rReg + 1);
+                    ushort gReg = (ushort)(rReg + 2);
+                    byte rReadback = EneReadNoLock(Address, rReg);
+                    byte bReadback = EneReadNoLock(Address, bReg);
+                    byte gReadback = EneReadNoLock(Address, gReg);
+                    if (rReadback != red || bReadback != blue || gReadback != green)
+                        throw new InvalidOperationException($"Aura RGB readback mismatch at LED {i}: expected ({red},{blue},{green}), read ({rReadback},{bReadback},{gReadback}).");
+                }
+
                 byte modeRb = EneReadNoLock(Address, modeRegister);
                 if (modeRb != mode)
                     throw new InvalidOperationException($"Aura mode readback mismatch: wrote 0x{mode:X2}, read 0x{modeRb:X2}.");
@@ -332,6 +344,13 @@ namespace GPUControlLab
                 foreach (KeyValuePair<ushort, byte> pair in restore)
                     EneWriteNoLock(Address, pair.Key, pair.Value);
                 EneWriteNoLock(Address, applyRegister, 0x01);
+
+                foreach (KeyValuePair<ushort, byte> pair in restore)
+                {
+                    byte readback = EneReadNoLock(Address, pair.Key);
+                    if (readback != pair.Value)
+                        throw new InvalidOperationException($"Aura restore readback mismatch at 0x{pair.Key:X4}: expected 0x{pair.Value:X2}, read 0x{readback:X2}.");
+                }
             }, out message);
             if (ok)
             {
