@@ -51,3 +51,9 @@
 - Added NVIDIA, AMD and Intel GPU details where the installed driver exposes them.
 - Public edition no longer downloads or installs PawnIO automatically.
 - Added GitHub Actions build workflow and self-contained Windows publishing scripts.
+# 1.0.10
+
+- Added optional Intel IGCL telemetry and capability-gated fan endpoints with automatic-mode restore.
+- Added universal Windows GPU identity discovery for Intel, AMD and NVIDIA adapters.
+- Preserved read-only behavior when the Intel driver does not expose a verified adapter or fan-control path.
+

@@ -62,6 +62,8 @@ namespace GPUControlLab.Core
                 !string.IsNullOrWhiteSpace(other.Name) && other.Name != "Unknown device" &&
                 !string.Equals(Name, other.Name, StringComparison.OrdinalIgnoreCase))
                 AddNote($"Provider name conflict: retained '{Name}', also reported '{other.Name}'.");
+            if (!string.Equals(Key, other.Key, StringComparison.OrdinalIgnoreCase))
+                AddNote($"Identity correlation: merged provider key '{other.Key}'.");
             if (Vendor == HardwareVendor.Unknown && other.Vendor != HardwareVendor.Unknown)
                 Vendor = other.Vendor;
             if ((string.IsNullOrWhiteSpace(Name) || Name == "Unknown device") && !string.IsNullOrWhiteSpace(other.Name))

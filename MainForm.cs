@@ -21,6 +21,9 @@ namespace GPUControlLab
         private readonly NvapiDirect _nvapi = new NvapiDirect();
         private readonly AmdAdlNative _amdAdl = new AmdAdlNative();
         private readonly AmdAdlxNative _amdAdlx = new AmdAdlxNative();
+        private readonly IntelIgclNative _intelIgcl = new IntelIgclNative();
+        private readonly IntelLevelZeroNative _intelLevelZero = new IntelLevelZeroNative();
+        private readonly DxCoreNative _dxCore = new DxCoreNative();
         private readonly MotherboardPawnBackend _motherboard = new MotherboardPawnBackend();
         private readonly SuperIoProbeBackend _superIo;
         private readonly FintekReadProbeBackend _fintekProbe;
@@ -37,6 +40,7 @@ namespace GPUControlLab
         private readonly StartupService _startupService = new StartupService();
         private readonly UpdateService _updateService = new UpdateService();
         private readonly HardwareInventory _hardwareInventory = new HardwareInventory();
+        private readonly WindowsGpuDiscovery _windowsGpuDiscovery = new WindowsGpuDiscovery();
         private readonly PlatformDeviceInventory _platformDeviceInventory = new PlatformDeviceInventory();
         private readonly System.Windows.Forms.Timer _fanCurveTimer = new System.Windows.Forms.Timer { Interval = 1000 };
         private readonly System.Windows.Forms.Timer _timer = new System.Windows.Forms.Timer { Interval = 1000 };
@@ -48,6 +52,7 @@ namespace GPUControlLab
 
         private IntPtr _nvmlDevice;
         private int _gpuIndex;
+        private IntelIgclNative.TelemetrySnapshot _lastIntelTelemetry;
 
         private readonly ComboBox _gpuSelector = new ComboBox();
 
@@ -1142,8 +1147,10 @@ namespace GPUControlLab
 
             providers.AddRange(new IHardwareCapabilityProvider[]
             {
+                new WindowsGpuCapabilityProvider(_windowsGpuDiscovery),
                 new SystemTelemetryCapabilityProvider(_systemTelemetry),
                 new IntelGpuCapabilityProvider(_systemTelemetry),
+                new IntelIgclCapabilityProvider(_intelIgcl),
                 new NvidiaNvmlCapabilityProvider(_nvml),
                 new NvidiaNvapiCapabilityProvider(_nvapi),
                 new AmdAdlxCapabilityProvider(_amdAdlx),
@@ -1758,6 +1765,31 @@ namespace GPUControlLab
                         CurveSupported = true,
                         CurveSupportReason = "AMD ADL manual/auto disponible"
                     });
+                }
+            }
+
+            if (_intelIgcl.IsInitialized)
+            {
+                foreach (IntelIgclNative.Adapter adapter in _intelIgcl.Adapters)
+                {
+                    foreach (IntelIgclNative.Fan fan in adapter.Fans)
+                    {
+                        // IGCL fan writes are exposed only when the driver reports
+                        // fixed-speed support and a verified default-mode restore path.
+                        if (!fan.CanControl) continue;
+                        _fanManager.Fans.Add(new UnifiedFanManager.FanEndpoint
+                        {
+                            Key = "intel-igcl:" + adapter.Bus + ":" + adapter.Device + ":" + adapter.Function + ":fan",
+                            DisplayName = adapter.Name + " Fan",
+                            Subtitle = "Intel IGCL · capability verified",
+                            Backend = UnifiedFanManager.FanBackend.IntelIgcl,
+                            BackendIndex = 0,
+                            Driver = new IntelIgclFanEndpointDriver(_intelIgcl, adapter, fan),
+                            ManualSupported = true,
+                            CurveSupported = false,
+                            CurveSupportReason = "IGCL fixed speed with automatic restore"
+                        });
+                    }
                 }
             }
 
@@ -3380,6 +3412,21 @@ namespace GPUControlLab
             else
                 sb.AppendLine("AMD ADLX: " + amdAdlxMessage);
 
+            if (_intelIgcl.Initialize(out string intelIgclMessage))
+                sb.AppendLine("Intel IGCL: " + intelIgclMessage);
+            else
+                sb.AppendLine("Intel IGCL: " + intelIgclMessage);
+
+            if (_intelLevelZero.Initialize(out string levelZeroMessage))
+                sb.AppendLine("Intel Level Zero/Sysman: " + levelZeroMessage);
+            else
+                sb.AppendLine("Intel Level Zero/Sysman: " + levelZeroMessage);
+
+            if (_dxCore.Initialize(out string dxCoreMessage))
+                sb.AppendLine(dxCoreMessage);
+            else
+                sb.AppendLine("DXCore: " + dxCoreMessage);
+
             BeginCpuIdentityLoad();
             if (_systemTelemetry.Open())
             {
@@ -3981,6 +4028,28 @@ namespace GPUControlLab
                     _vram.Text = amdAdapter.TotalVramMb + " MiB";
                 else
                     _vram.Text = "--";
+            }
+            else if (_intelIgcl.IsInitialized && _intelIgcl.Adapters.Count > 0 &&
+                     _intelIgcl.TryGetTelemetry(_intelIgcl.Adapters[0], out IntelIgclNative.TelemetrySnapshot intelMetrics, out _))
+            {
+                _temp.Text = intelMetrics.TemperatureC.HasValue ? intelMetrics.TemperatureC.Value.ToString("0.0") + " °C · IGCL" : "-- °C";
+                _core.Text = intelMetrics.CoreClockMhz.HasValue ? intelMetrics.CoreClockMhz.Value.ToString("0") + " MHz" : "--";
+                _mem.Text = intelMetrics.MemoryClockMhz.HasValue ? intelMetrics.MemoryClockMhz.Value.ToString("0") + " MHz" : "--";
+                _load.Text = "--";
+                _memLoad.Text = "--";
+                _power.Text = "--"; // IGCL exposes cumulative energy here; never display it as instantaneous watts.
+                _vram.Text = "--";
+                if (intelMetrics.FanRpm.Count > 0)
+                    _fan.Text = intelMetrics.FanRpm[0].ToString("0") + " RPM · IGCL";
+                if (IntelIgclNative.TryCalculatePowerWatts(_lastIntelTelemetry, intelMetrics, out double intelPower))
+                    _power.Text = intelPower.ToString("0.0") + " W · IGCL";
+                if (IntelIgclNative.TryCalculateActivityPercent(_lastIntelTelemetry, intelMetrics, out double intelLoad))
+                    _load.Text = intelLoad.ToString("0.#") + "% · IGCL";
+                _lastIntelTelemetry = intelMetrics;
+            }
+            else
+            {
+                _lastIntelTelemetry = null;
             }
 
             // NVAPI remains useful on older 470-era drivers when NVML reports
@@ -4606,6 +4675,9 @@ namespace GPUControlLab
             _motherboard.Dispose();
             _amdAdlx.Dispose();
             _amdAdl.Dispose();
+            _intelIgcl.Dispose();
+            _intelLevelZero.Dispose();
+            _dxCore.Dispose();
             _nvapi.Dispose();
             _nvml.Dispose();
         }

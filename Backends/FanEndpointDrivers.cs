@@ -267,6 +267,25 @@ namespace GPUControlLab.Backends
         }
     }
 
+    internal sealed class IntelIgclFanEndpointDriver : UnifiedFanManager.IFanEndpointDriver
+    {
+        private readonly IntelIgclNative _igcl;
+        private readonly IntelIgclNative.Adapter _adapter;
+        private readonly IntelIgclNative.Fan _fan;
+        public string BackendName => "Intel IGCL";
+        public IntelIgclFanEndpointDriver(IntelIgclNative igcl, IntelIgclNative.Adapter adapter, IntelIgclNative.Fan fan)
+        { _igcl = igcl; _adapter = adapter; _fan = fan; }
+        public void Refresh(UnifiedFanManager.FanEndpoint endpoint)
+        {
+            if (_igcl.TryGetTelemetry(_adapter, out var telemetry, out _) && _fan.Index >= 0 && _fan.Index < telemetry.FanRpm.Count && telemetry.FanRpm[_fan.Index] >= 0)
+                endpoint.Rpm = (float)telemetry.FanRpm[_fan.Index];
+        }
+        public bool SetManual(UnifiedFanManager.FanEndpoint endpoint, int percent, out string message)
+            => _igcl.TrySetFanPercent(_adapter, _fan, Math.Clamp(percent, 0, 100), out message);
+        public bool SetAuto(UnifiedFanManager.FanEndpoint endpoint, out string message)
+            => _igcl.TrySetFanDefault(_adapter, _fan, out message);
+    }
+
     internal sealed class FintekNativeFanEndpointDriver : UnifiedFanManager.IFanEndpointDriver
     {
         private readonly FintekReadProbeBackend _fintek;

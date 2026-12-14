@@ -3,7 +3,7 @@ setlocal
 cd /d "%~dp0"
 
 echo ===========================================================
-echo   VYRON 1.0.9 - SELF-CONTAINED PUBLISH
+echo   VYRON 1.0.10 - SELF-CONTAINED PUBLISH
 echo ===========================================================
 echo.
 
