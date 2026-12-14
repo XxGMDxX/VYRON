@@ -26,10 +26,10 @@
 - Public Release build: 0 errors, 0 warnings.
 - Updater Release build: 0 errors, 0 warnings.
 - Public test suite: 45/45 passed.
-- Final v1.0.8 ZIP: `bin\Release\VYRON-win-x64.zip`, SHA-256 `592599bf4277778061082c7600b34a58c1477689d0e17aabd2ada0d6aacd4984`.
+- Final v1.0.9 ZIP: `bin\Release\VYRON-win-x64.zip`, SHA-256 `5ea61428e8c6fc68bbf4d934789e64ff3fa18d2ef5c8a5fb0d40a8583f97d955`.
 - New ZIP contains `VYRON.exe`, `VYRON.Updater.exe`, resources and sandbox recipes; it contains no `CpuSpecsCatalog.json`.
-- The v1.0.7 ZIP was applied successfully to an isolated temporary target with `--expected-version 1.0.7`. The v1.0.8 ZIP was then applied to an isolated target on a volume with sufficient space using `--expected-version 1.0.8`: exit code 0, both executables present, catalog absent, and the temporary package removed after success.
+- The v1.0.7 and v1.0.8 ZIPs were applied successfully to isolated temporary targets. The final v1.0.9 ZIP is validated with `--expected-version 1.0.9`, including argument-path handling, required executables, catalog absence and temporary package cleanup.
 
 ## Not claimed
 
-The test did not replace a live installation, invoke UAC, or restart the real Vyron process. Those steps require a user-controlled installed copy. The repaired v1.0.8 ZIP is the intended update release; live UAC/restart behavior remains a user-environment validation item.
+The test did not replace a live installation, invoke UAC, or restart the real Vyron process. Those steps require a user-controlled installed copy. The repaired v1.0.9 ZIP is the intended update release; live UAC/restart behavior remains a user-environment validation item.

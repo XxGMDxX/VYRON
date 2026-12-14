@@ -1,6 +1,6 @@
 # VYRON
 
-VYRON 1.0.8 is a Windows hardware telemetry and control utility for GPU, CPU, fans, PCIe and Super I/O diagnostics.
+VYRON 1.0.9 is a Windows hardware telemetry and control utility for GPU, CPU, fans, PCIe and Super I/O diagnostics.
 
 ## Public build
 
@@ -46,7 +46,7 @@ The executable is `bin/Release/net10.0-windows/VYRON.exe`. `BUILD.bat` performs 
 
 Run `PUBLISH_EXE.bat` to create a clean self-contained `win-x64` package and the matching `VYRON-win-x64.zip` update asset. The script removes stale publish outputs and rejects the retired CPU catalog; review the resulting folder and ZIP before distributing them.
 
-For end users, the recommended artifact is `VYRON-1.0.8-Setup.exe`, generated from `Installer/VYRON.iss` with Inno Setup. The installed folder is intentionally small: the self-contained `VYRON.exe`, `VYRON.Updater.exe`, the icon, logo and sandbox recipes.
+For end users, the recommended artifact is `VYRON-1.0.9-Setup.exe`, generated from `Installer/VYRON.iss` with Inno Setup. The installed folder is intentionally small: the self-contained `VYRON.exe`, `VYRON.Updater.exe`, the icon, logo and sandbox recipes.
 
 The updater checks only the public `XxGMDxX/VYRON` GitHub Releases endpoint. It downloads a release asset only after the user requests the update, verifies its SHA-256 digest, closes VYRON and uses `VYRON.Updater.exe` to replace the installation.
 
@@ -56,8 +56,8 @@ The updater checks only the public `XxGMDxX/VYRON` GitHub Releases endpoint. It 
 2. Copy the contents of `GitHub_Public` into the repository root.
 3. Confirm that `.gitignore` excludes `bin/`, `obj/`, local settings, dumps and logs.
 4. Review `SECURITY_AUDIT.md` and search the source for private URLs, IPs, tokens and local paths.
-5. Commit the source, `README.md`, `LICENSE` and the current version (`1.0.8`). This repository uses the MIT license; review third-party dependency notices separately.
-6. Build and test the Release artifact before creating a GitHub release/tag such as `v1.0.8`.
+5. Commit the source, `README.md`, `LICENSE` and the current version (`1.0.9`). This repository uses the MIT license; review third-party dependency notices separately.
+6. Build and test the Release artifact before creating a GitHub release/tag such as `v1.0.9`.
 
 ### Optional GitHub CLI flow
 

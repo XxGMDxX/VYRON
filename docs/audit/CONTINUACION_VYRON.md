@@ -19,7 +19,7 @@
 15. Root and public projects now share the same telemetry backend, including metric status, effective-clock provenance, detail snapshots and stale-value handling; the former reduced root-only implementation was removed.
 16. Native topology and CPU-set buffer sizes are now bounded before `int` conversion/allocation, and returned CPU-set sizes are validated; x64/ARM64 compile probes and both test suites remain green.
 17. Update-system audit completed: the published ZIP was inspected, the stale catalog propagation was reproduced in an isolated target, and the updater/publish pipeline was repaired with clean outputs, exact asset/digest validation, safe archive paths, required-file/version verification and visible post-confirmation errors. See `UPDATE_SYSTEM_AUDIT.md`.
-18. Final update hardening: v1.0.8 is published as a stable release; successful updater application removes its temporary package/staging artifacts, and CI now checks the release tag against the executable file version in addition to rejecting the retired catalog.
+18. Final update hardening: v1.0.9 is published as a stable release; successful updater application preserves absolute paths across elevation, removes its temporary package/staging artifacts, and CI checks the release tag against the executable file version in addition to rejecting the retired catalog.
 
 ## Next safe milestones
 
