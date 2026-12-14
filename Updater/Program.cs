@@ -18,6 +18,7 @@ internal static class Program
             string restart = Value(args, "--restart");
             string expectedVersion = Value(args, "--expected-version");
             int pid = int.Parse(Value(args, "--pid"));
+            Log("Arguments package=" + package + "; target=" + target + "; restart=" + restart);
             if (!File.Exists(package) || !Directory.Exists(target))
                 throw new FileNotFoundException("Update package or installation directory not found.");
             if (!string.IsNullOrWhiteSpace(restart))

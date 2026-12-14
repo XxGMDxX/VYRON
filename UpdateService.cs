@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -66,6 +67,11 @@ namespace GPUControlLab
                 !IsValidSha256Digest(update.Digest, out _))
                 throw new InvalidOperationException("No hay un paquete de actualización disponible.");
 
+            string targetFull = Path.GetFullPath(targetDirectory ?? "");
+            string restartFull = Path.GetFullPath(restartPath ?? "");
+            if (!Directory.Exists(targetFull))
+                throw new DirectoryNotFoundException("La carpeta de instalaciÃ³n no existe: " + targetFull);
+
             string package = Path.Combine(Path.GetTempPath(), "VYRON-update-" + Guid.NewGuid().ToString("N") + ".zip");
             Log("Starting download " + update.Version + " from " + update.DownloadUrl);
             using (HttpResponseMessage response = await Client.GetAsync(update.DownloadUrl, HttpCompletionOption.ResponseHeadersRead).ConfigureAwait(false))
@@ -105,14 +111,30 @@ namespace GPUControlLab
                 entry.ExtractToFile(updater, true);
             }
             if (!File.Exists(updater)) throw new FileNotFoundException("No se encontró VYRON.Updater.exe.", updater);
-            Process.Start(new ProcessStartInfo
+            if (!File.Exists(package))
+                throw new FileNotFoundException("El paquete descargado ya no existe.", package);
+            if (!File.Exists(restartFull))
+                throw new FileNotFoundException("El ejecutable de reinicio no existe.", restartFull);
+
+            Log("Launching updater with package=" + package + "; target=" + targetFull + "; restart=" + restartFull);
+            var startInfo = new ProcessStartInfo
             {
                 FileName = updater,
-                Arguments = $"--pid {processId} --package \"{package}\" --target \"{targetDirectory}\" --restart \"{restartPath}\" --expected-version \"{update.Version}\"",
                 UseShellExecute = true,
                 Verb = "runas",
                 WorkingDirectory = AppContext.BaseDirectory
-            });
+            };
+            startInfo.ArgumentList.Add("--pid");
+            startInfo.ArgumentList.Add(processId.ToString(CultureInfo.InvariantCulture));
+            startInfo.ArgumentList.Add("--package");
+            startInfo.ArgumentList.Add(package);
+            startInfo.ArgumentList.Add("--target");
+            startInfo.ArgumentList.Add(targetFull);
+            startInfo.ArgumentList.Add("--restart");
+            startInfo.ArgumentList.Add(restartFull);
+            startInfo.ArgumentList.Add("--expected-version");
+            startInfo.ArgumentList.Add(update.Version);
+            Process.Start(startInfo);
             Log("Temporary updater launched: " + updater);
             return package;
         }
